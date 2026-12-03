@@ -37,7 +37,7 @@ on the LunarSim-VPR test set (3 unseen scenes, 150 places each), averaged over a
     β and κ, not re-tuned for any variant.
 - **Baseline.** The re-rendered upright queries (`roll_0`, fresh noise) reproduce the paper: frozen
   Galatea 59.8 ± 1.1, fine-tuned NetVLAD 77.2 ± 0.5.
-- **Statistics.** Mean ± std over 3 seeds; paired bootstrap CIs (2000 resamples of queries) for
+- **Statistics.** Mean ± std over 3 seeds; paired bootstrap CIs (2000 resamples of the 450 test places) for
   differences from the upright baseline.
 
 ## Results (R@1, %)
@@ -85,7 +85,7 @@ Notes on the variants:
 ## Findings
 
 1. **Roll is the most damaging factor, and fine-tuning does not fix it.**
-   - Small rolls: 1° costs frozen Galatea 4.0 points (paired 95% CI [2.4, 5.7]), 5° costs 18.7 and
+   - Small rolls: 1° costs frozen Galatea 4.0 points (paired 95% CI [2.1, 6.2]), 5° costs 18.7 and
      15° costs 44.
    - Large rolls: at 45° every model is below 11%, and at 90° and 180° below 9%, against a chance
      level of 2.2%. The terrestrial model is no better.

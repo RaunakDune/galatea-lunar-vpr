@@ -36,7 +36,7 @@ learning rate 1e-4 selected on the validation scene; mean ± std over 3 seeds, N
 - Fine-tuning gains (R@1): GeM +19.2, NetVLAD +18.2, SALAD +14.1, reference head +11.5 (95% CI [9.7, 13.4]).
 - Paired differences: NetVLAD − SALAD +2.9 [+1.6, +4.1]; reference head − SALAD −2.2 [−3.4, −0.9];
   λ=0 − reference head +1.8 [+0.4, +3.1]. See the assignment-family table below: fixed λ values lie within 1.5
-  points, a trainable λ ends where it starts, and NetVLAD's residual aggregation is best.
+  points, a trainable λ ends where it starts, and NetVLAD-style residual aggregation (bundling centroid subtraction, ℓ₂-normalised reduced features, linear scoring over reduced features, and k-means initialisation) is best.
 - All confidence intervals are 95% paired bootstraps over the 450 test places (each place resampled with its
   seven queries), as in the paper.
 - Global–local fusion on the fine-tuned Galatea (3 seeds): +3.1 ± 0.4 (FGW, R@1 74.5 ± 0.8),

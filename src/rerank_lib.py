@@ -81,7 +81,8 @@ def uot_match(d1, d2, eps=0.05, z=None):
 
 
 def fgw_match(k1, d1, k2, d2, alpha=0.3, eps=0.05, outer=5, cbin=0.25, C1=None, C2=None):
-    """Partial fused Gromov-Wasserstein (square loss) with dust-bins, entropic mirror descent.
+    """Partial fused Gromov-Wasserstein (square loss) with dust-bins, fixed-budget entropic heuristic
+    (with unit-mass rescaling at each outer iteration).
     C1, C2: optional structure matrices (see structure()); default: image-plane distances of k1, k2."""
     M = 1 - d1 @ d2.T                                        # appearance cost in [0,2]
     C1 = structure(k1) if C1 is None else C1

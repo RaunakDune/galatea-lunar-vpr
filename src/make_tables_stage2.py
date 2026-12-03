@@ -78,10 +78,14 @@ mac['apBestRone'] = f1(FAM[best[0]]['scorers'][best[1]]['fused_sim_R1'][0])
 spread = [max(FAM[f]['scorers'][s]['fused_sim_R1'][0] for s in SC) - min(FAM[f]['scorers'][s]['fused_sim_R1'][0] for s in SC)
           for f in FAM]
 mac['apScorerSpread'] = f1(max(spread))
+rs = json.load(open(f'{R}/rerank_summary.json'))
+glob_r1 = f3['test']['global']['R@1']
+gains_2d = [rs[k]['fused_R1'] - glob_r1 for k in ('mnn', 'mnn_ransac', 'uot', 'uot_ransac', 'lg', 'lg_ransac', 'fgw', 'fgw_ransac')]
+gains_2d += [cl['rows'][k]['fused']['R@1'] - glob_r1 for k in ('clipper2d', 'clipper2d_ransac')]
+mac['rrTwoDFusLo'], mac['rrTwoDFusHi'] = f1(min(gains_2d)), f1(max(gains_2d))
 open(f'{P}/numbers_stage2.tex', 'w').write('\n'.join(f'\\newcommand{{\\{k}}}{{{v}}}' for k, v in sorted(mac.items())) + '\n')
 
 # ---------------------------------------------------------------- main re-ranking table (rebuilt, compact)
-rs = json.load(open(f'{R}/rerank_summary.json'))
 c3 = {'local_R1': t3['local']['R@1'], 'fused_R1': t3['fused']['R@1']}
 c3r = {'local_R1': f3['test'][sel + '_ransac']['local']['R@1'], 'fused_R1': f3['test'][sel + '_ransac']['fused']['R@1']}
 cr = lambda k: {'local_R1': cl['rows'][k]['local']['R@1'], 'fused_R1': cl['rows'][k]['fused']['R@1']}

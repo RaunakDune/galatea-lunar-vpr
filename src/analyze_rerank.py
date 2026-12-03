@@ -2,17 +2,15 @@
 Modes: 'local' (sort top-K by local score, ties by global) and 'fused' s_g + beta*s/(s+kappa)."""
 import sys, os, json, numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from common import load_eval, CONDS
+from common import load_meta, CONDS
 
 _cache = {}
 
 
 def gt(split):
     if split not in _cache:
-        T = load_eval(split)
+        T = load_meta(split)
         _cache[split] = {os.path.basename(t['dir']): (t['pos'], t['qcond'], t['ndb']) for t in T}
-        for t in T:
-            del t['F']
     return _cache[split]
 
 
