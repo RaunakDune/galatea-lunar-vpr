@@ -7,18 +7,19 @@
 \input{tab_main}
 
 \subsection{Terrestrial models under lunar illumination change}\label{sec:zeroshot}
-\Cref{tab:main} (top) shows that all three terrestrial models perform reasonably when only the
-viewpoint changes (C0: $\zsEigCzero$--$\zsCosCzero\%$ R@1) and degrade sharply once the Sun moves.
-DINOv2-SALAD, the strongest of them, falls from $\zsSaladCzero\%$ at C0 to
-$\zsSaladCtwo\%$ under grazing illumination (C2) and to $\zsSaladCfive\%$ when the shadows flip (C5).
-The CNN-based CosPlace and EigenPlaces fare worse, with C5 values of $\zsCosCfive\%$ and $\zsEigCfive\%$.
-Even a foundation-model backbone pre-trained on 142M images therefore does not provide
-illumination-invariant place descriptors on regolith. Local re-ranking does not close the gap
-either. Fusing MNN+MAGSAC++ matches into the top-10 zero-shot SALAD candidates (selected on
-validation as in \cref{sec:rerank}) raises R@1 to $\zsRRRone\%$. That is still below every
-lunar-trained cluster-based head \emph{without} re-ranking, and only $\zsRRHard\%$ on the hardest
-conditions, where for $\zsHardMiss\%$ of the queries the correct place is not among the ten candidates
-at all.
+We first ask how strongly off-the-shelf terrestrial VPR models degrade when applied zero-shot to
+lunar illumination shifts (\cref{fig:conds}, \cref{tab:main}, top). When query and database share
+the same solar angle (C0), all three baselines achieve serviceable recall ($\zsEigCzero$--$\zsCosCzero\%$
+R@1). Once the Sun moves, recall drops sharply. DINOv2-SALAD, the strongest terrestrial baseline, drops
+from $\zsSaladCzero\%$ at C0 to $\zsSaladCtwo\%$ at $6^\circ$ grazing light (C2) and
+$\zsSaladCfive\%$ when shadows invert by $180^\circ$ (C5). ResNet-50 models trained for urban
+viewpoint invariance (CosPlace and EigenPlaces) drop even further, to $\zsCosCfive\%$ and
+$\zsEigCfive\%$ at C5. Because DINOv2-SALAD's ViT backbone was already adapted on daytime
+street-level imagery (GSV-Cities), neither foundation-model pre-training nor terrestrial VPR
+fine-tuning confers illumination invariance on regolith. Local verification alone cannot rescue
+the zero-shot ranking either: fusing MNN+MAGSAC++ matches over the top-10 DINOv2-SALAD candidates
+lifts R@1 to $\zsRRRone\%$ overall and only $\zsRRHard\%$ on C2/C5/C6, where $\zsHardMiss\%$ of
+queries lack any true match in the top~10 to begin with.
 
 \input{sec_family}
 
@@ -26,55 +27,66 @@ at all.
 \input{tab_rerank}
 
 \subsection{Global--local fusion}\label{sec:rerank}
-\Cref{tab:rerank} re-ranks the top-10 candidates of the frozen reference head (seed~0, R@1
-$\rrGlobRone\%$) with five local scorers. Two findings stand out. First, ranking by the local score
-alone barely helps and can hurt: no image-plane scorer improves R@1 by more than about three points, and several
-lose ground. Second, fusing local and global evidence with \cref{eq:fusion} helps every scorer. With
-partial FGW, R@1 rises to $\rrFgwRone\%$, a gain of $\rrGainMean$ points (95\% CI
-$[\rrGainLo,\rrGainHi]$), and on the hardest conditions from $\galSzeroHard\%$ to $\rrFgwHard\%$. Among the first four scorers, differences in the fused setting are small and
-within the confidence intervals: FGW vs.\ LightGlue $\fgwVsLgMean$ $[\fgwVsLgLo,\fgwVsLgHi]$, and FGW
-vs.\ appearance-only OT $\fgwVsUotMean$ $[\fgwVsUotLo,\fgwVsUotHi]$. The training-free structural
-matcher thus performs as well as a learned terrestrial matcher. In the fused setting, MAGSAC++ helps
-MNN and LightGlue but not the OT matchers, presumably because their dust-bins already reject most
-outliers. Fused, CLIPPER with MAGSAC++ is the strongest scorer ($\clTwoRRone\%$), $\clTwoRVsFgwMean$ points
-above FGW ($[\clTwoRVsFgwLo,\clTwoRVsFgwHi]$) and $\clTwoRVsMnnRMean$ above MNN+MAGSAC++
-($[\clTwoRVsMnnRLo,\clTwoRVsMnnRHi]$). Exact 3-D keypoint positions ($\dagger$) help neither structural matcher, since
-only about $\diagCorrFrac\%$ of the keypoints of a query and its place have a true partner (supplement).
+Next we evaluate Stage~2 re-ranking on the top-10 candidates returned by the frozen reference head
+(seed~0, global R@1 $\rrGlobRone\%$), comparing five local scorers both standalone and fused via
+\eqref{eq:fusion} (\cref{tab:rerank}). Two results stand out. First, sorting candidates
+purely by local match count is brittle: across all image-plane scorers, local-only re-ranking never
+gains more than about three points and frequently degrades global R@1. Second, bounded fusion
+improves every single scorer tested. Partial FGW fusion lifts R@1 from $\rrGlobRone\%$ to
+$\rrFgwRone\%$ (paired gain $\rrGainMean$ points, 95\% CI $[\rrGainLo,\rrGainHi]$), pushing hard-condition
+recall from $\galSzeroHard\%$ to $\rrFgwHard\%$.
 
-\paragraph*{Why local-only re-ranking fails and fusion works}
-We split the effect of re-ranking (supplement) into queries it \emph{rescues} (wrong global top-1,
-correct after re-ranking) and queries it \emph{breaks} (the reverse). Local-only ranking rescues many
-queries, $\rbFrFgwLocRes\%$ with FGW, but breaks as many ($\rbFrFgwLocBrk\%$): SuperPoint responses on
-regolith are dominated by shadow edges, so a wrong candidate photographed under similar light can
-collect more matches than the right one. The overrides that break a correct result are those against
-a confident global ranking: the median global similarity margin they overturn is $\marginBroken$,
-twice that of the overrides that rescue a query ($\marginRescued$). Under fusion, overturning a
-larger margin requires proportionally more local evidence (\cref{prop:override}(i)). Fusion keeps about half
-of the rescues ($\rbFrFgwFusRes\%$) while breaking only $\rbFrFgwFusBrk\%$, and the same holds for every scorer
-and stage~1 model (supplement).
+Comparing the first four matchers in the fused setting reveals that FGW's geometric term adds little
+over simpler alternatives on LunarSim: FGW differs from learned LightGlue by $\fgwVsLgMean$ points
+($[\fgwVsLgLo,\fgwVsLgHi]$) and from appearance-only OT by $\fgwVsUotMean$ ($[\fgwVsUotLo,\fgwVsUotHi]$),
+matching plain MNN ($\rrMnnRone\%$). Adding MAGSAC++ geometric verification improves MNN ($\rrMnnRRone\%$)
+and LightGlue ($\rrLgRRone\%$) but slightly hurts both OT matchers, presumably because their dust-bins already
+reject most outliers. The strongest fused scorer is CLIPPER with MAGSAC++ ($\clTwoRRone\%$), edging
+out FGW by $\clTwoRVsFgwMean$ points ($[\clTwoRVsFgwLo,\clTwoRVsFgwHi]$) and MNN+MAGSAC++ by
+$\clTwoRVsMnnRMean$ ($[\clTwoRVsMnnRLo,\clTwoRVsMnnRHi]$). Supplying exact 3-D world coordinates
+from the ray caster ($\dagger$) does not improve either FGW or CLIPPER in the fused setting: across
+validation pairs, only a median of $\diagCorrFrac\%$ of SuperPoint keypoints have a true 3-D
+partner (supplement), so structural plans remain dominated by non-covisible points.
 
-\paragraph*{Robustness across stage-1 models}
-Repeating the protocol on all three seeds of each stage-1 model, and re-tuning $\beta,\kappa$ on
-validation each time, fusion with FGW adds $\msFgwGain\pm\msFgwGainsd$ points to the frozen reference
-head (MNN+MAGSAC++: $\msMnnRGain\pm\msMnnRGainsd$), $\ftFgwGain\pm\ftFgwGainsd$ to the fine-tuned one and
-$\msnvFgwGain\pm\msnvFgwGainsd$ to fine-tuned NetVLAD; the gain shrinks as stage~1 improves. The complete
-system, fine-tuned NetVLAD with FGW fusion, reaches $\msnvFgwRone\pm\msnvFgwRonesd\%$ R@1
-($\msnvFgwHard\%$ on the hardest conditions), against $\zsSaladRone\%$ for the best terrestrial model.
+\paragraph*{Why local-only ranking breaks queries and fusion prevents it}
+To understand why \eqref{eq:fusion} works regardless of matcher, we separate re-ranking edits into
+queries \emph{rescued} (wrong global top-1 corrected) and queries \emph{broken} (correct global
+top-1 overturned; full breakdown in the supplement). On LunarSim regolith, SuperPoint fires
+mostly along shadow boundaries, so a false candidate lit from a similar azimuth often shares
+more keypoints with the query than the true place lit from a different Sun angle. Consequently,
+local-only FGW rescues $\rbFrFgwLocRes\%$ of queries while breaking $\rbFrFgwLocBrk\%$, which cancels
+the gain. The broken overrides tend to overturn confident global rankings: their median
+global margin is $\marginBroken$, over twice the median margin of true rescues ($\marginRescued$).
+By forcing local evidence to scale linearly with $\delta$ (\cref{prop:override}(i)), bounded fusion
+retains half the rescues ($\rbFrFgwFusRes\%$) while cutting broken queries to $\rbFrFgwFusBrk\%$, a
+pattern repeated across every scorer and Stage~1 head.
 
+\paragraph*{Consistency across Stage~1 models}
+Across all three Stage~1 seeds (re-tuning $\beta,\kappa$ on validation per seed), FGW fusion adds
+$\msFgwGain\pm\msFgwGainsd$ points to the frozen reference head (MNN+MAGSAC++:
+$\msMnnRGain\pm\msMnnRGainsd$), $\ftFgwGain\pm\ftFgwGainsd$ to the fine-tuned reference head, and
+$\msnvFgwGain\pm\msnvFgwGainsd$ to fine-tuned NetVLAD. As Stage~1 strengthens, Stage~2 gains narrow
+but remain positive; the combined fine-tuned NetVLAD + FGW system reaches
+$\msnvFgwRone\pm\msnvFgwRonesd\%$ R@1 ($\msnvFgwHard\%$ on C2/C5/C6; \cref{fig:percond}), more than
+doubling zero-shot DINOv2-SALAD ($\zsSaladRone\%$).
 
 \subsection{Training illumination and other ablations}\label{sec:ablation}
 \input{sec_ablation_text}
 
-
-\subsection{A second simulator}\label{sec:lunarloc}
-The LunarLoc traverses~\cite{thomas2026lunarloc} test the same heads on a simulator we did not build, under
-LunarLoc's three conditions (supplement). Along
-repeated straight lines every head but GeM reaches $\llStFtGal$--$\llStNv\%$ R@1, and fusion with MNN+MAGSAC++
-adds $\llStMnnGainLo$--$\llStMnnGainHi$ points. Under a lighting change the frozen OT head is highest
-($\llLiGal\%$; zero-shot $\llLiZs\%$, with overlapping intervals), the fine-tuned heads fall to
-$\llLiFtGal$--$\llLiFtNv\%$, and CLIPPER fusion adds $\llLiClipGainLo$--$\llLiClipGainHi$ points where
-MNN+MAGSAC++ adds at most $\llLiMnnGainHi$. With the start flipped, counting views of the same ground as
-matches, the frozen OT head is again highest ($\llFlGal\%$).
+\subsection{Generalisation to a second simulator}\label{sec:lunarloc}
+To test whether our Stage~1 and Stage~2 conclusions depend on LunarSim's specific terrain and
+camera model, we evaluated the same trained checkpoints on the external LunarLoc traverses~\cite{thomas2026lunarloc}
+(Lunar Autonomy Challenge simulator; protocol and full table in the supplement). On repeated
+straight-line passes under matched lighting, every cluster-based head performs strongly
+($\llStFtGal$--$\llStNv\%$ R@1), and MNN+MAGSAC++ fusion adds $\llStMnnGainLo$--$\llStMnnGainHi$
+points. Under cross-illumination runs, however, the ranking flips relative to LunarSim: the frozen
+OT reference head leads at $\llLiGal\%$ (zero-shot SALAD $\llLiZs\%$, overlapping CIs), whereas both
+fine-tuned models drop sharply to $\llLiFtGal$--$\llLiFtNv\%$. The same drop recurs on flipped-start
+traverses ($\llFlGal\%$ frozen OT vs.\ $\llFlFtGal\%$ fine-tuned OT). Jointly fine-tuning ViT
+blocks on five LunarSim scenes thus appears to specialise features to LunarSim's rendering distribution
+rather than improving cross-simulator robustness. By contrast, Stage~2 fusion transfers: CLIPPER
+fusion adds $\llLiClipGainLo$--$\llLiClipGainHi$ points under LunarLoc's lighting change (reaching
+$\llLiBestClip\%$), outperforming MNN+MAGSAC++ (at most $+\llLiMnnGainHi$).
 
 \subsection{Real lunar imagery}\label{sec:real}
 \input{sec_real}

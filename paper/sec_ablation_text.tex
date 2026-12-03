@@ -1,14 +1,23 @@
-The ablations, tabulated in the supplement, vary one factor at a time on seed~0. Single-seed differences below about two
-points should be read against the seed standard deviation of roughly one point (\cref{tab:main}).
+Single-seed ablations varying one factor around the seed-0 reference head are summarised in the
+supplement; given a seed standard deviation near one point (\cref{tab:main}), differences under two
+points should be treated as noise.
 
 \paragraph*{Illumination-diverse training}
-Re-rendering the five training scenes with the \emph{same} poses but a single Sun direction (that of
-the database) has the largest effect of all ablated factors, larger even than
-fine-tuning the backbone ($\ftGalSzeroRone\%$ vs.\ $\galSzeroRone\%$ R@1). The frozen reference head then
-reaches only $\fixIllRone\%$ R@1, $\fixIllDrop$ points below illumination-diverse training, and SALAD
-drops the same way ($\salFixIllRone\%$). The single-illumination model is slightly \emph{better} when
-the query light matches its training light (C0: $\fixIllCzero\%$ vs.\ $\galSzeroCzero\%$), but on the
-three hardest conditions it falls to $\fixIllHardVal\%$, against $\galSzeroHard\%$. Fine-tuning makes
-this worse: with a single training Sun the fine-tuned reference head reaches $\ftFixIllRone\%$
-($-\ftFixIllDrop$ points) and SALAD $\ftSalFixIllRone\%$.
-On a 2-core CPU the frozen backbone takes $\tBackbone$\,ms per image and the heads add $\tNv$--$\tGal$\,ms.
+Lighting diversity in training is the largest Stage~1 factor we ablated. Re-rendering the same
+five training traverses and camera poses under only the database Sun angle lowers the frozen
+reference head from $\galSzeroRone\%$ to $\fixIllRone\%$ R@1 ($-\fixIllDrop$ points), with SALAD
+dropping by the same amount ($\salFixIllRone\%$). The single-Sun model does slightly better when test light
+matches training light (C0: $\fixIllCzero\%$ vs.\ $\galSzeroCzero\%$), but on the three hard Sun
+shifts it falls from $\galSzeroHard\%$ to $\fixIllHardVal\%$. Joint backbone fine-tuning amplifies
+this overfitting: trained on a single Sun, the fine-tuned reference head drops by $\ftFixIllDrop$
+points to $\ftFixIllRone\%$ (hard conditions: $\ftFixIllHard\%$), below the frozen head trained
+under diverse light.
+
+\paragraph*{Sinkhorn steps, clusters, and runtime}
+In line with prediction (P3) and \cref{prop:contraction}, varying Sinkhorn depth from $L=1$
+($\LoneRone\%$) to $L=10$ ($\LtenRone\%$) shifts R@1 within seed noise. Halving the clusters to
+$m=32$ ($4352$-D) keeps accuracy intact ($\mThirtytwoRone\%$), whereas $m=16$ ($2304$-D) drops to
+$\mSixteenRone\%$. On a $2$-core CPU, frozen ViT-B/14 takes $\tBackbone$\,ms per image ($15$\,ms on a
+P40 GPU) and heads add $\tNv$--$\tGal$\,ms; Stage~2 SuperPoint takes $\tSp$\,ms, with per-pair
+matching taking $\tUot$\,ms (appearance OT), $\tLg$\,ms (LightGlue), or $\tFgw$\,ms (partial FGW;
+$\approx\tFgwK$\,ms per query at $K=10$).

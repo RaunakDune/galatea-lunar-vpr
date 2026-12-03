@@ -1,110 +1,117 @@
 % ======================================================================
 \section{Introduction}\label{sec:intro}
 % ======================================================================
-Surface missions to the Moon need to know where they are without GNSS. Wheel and visual
-odometry~\cite{maimone2007mer} drift without bound, so a rover periodically needs an absolute fix
-or a loop closure. One way to get it is to recognise that the current view shows a place that is
-already in a reference set, either imagery from an earlier traverse or views rendered from orbital
-digital elevation models (DEMs)~\cite{johnson2008trn,ceresoli2025optical}. This is
-\emph{visual place recognition} (VPR), usually posed as image retrieval against a geo-tagged
-database~\cite{lowry2015visual,schubert2023tutorial}.
+Autonomous rovers operating on the Moon cannot rely on GNSS for global positioning. Wheel and
+visual odometry~\cite{maimone2007mer} accumulate drift over long traverses, so a surface vehicle
+periodically needs an absolute position fix or a loop closure. Visual place recognition (VPR)
+offers a lightweight way to obtain both by matching the rover's current camera view against a
+geo-tagged reference database: either imagery collected on an earlier pass or synthetic views
+rendered from orbital digital elevation models (DEMs)~\cite{johnson2008trn,ceresoli2025optical,lowry2015visual,schubert2023tutorial}.
 
-Modern VPR systems reach high recall on street-level benchmarks by aggregating deep local
-features into a compact global descriptor~\cite{arandjelovic2016netvlad,radenovic2019gem,berton2022cosplace,berton2023eigenplaces,izquierdo2024optimal},
-optionally followed by local-feature re-ranking~\cite{hausler2021patch}. The lunar surface
-removes almost every cue these systems rely on:
+In urban and road-level benchmarks, modern two-stage VPR pipelines pool deep local features
+into a compact global descriptor~\cite{arandjelovic2016netvlad,radenovic2019gem,berton2022cosplace,berton2023eigenplaces,izquierdo2024optimal}
+and optionally verify top candidates using local keypoints~\cite{hausler2021patch}, and reach high recall on
+street-level benchmarks. Moving to the lunar surface breaks nearly every visual assumption those pipelines take for
+granted. Without an atmosphere to scatter skylight, cast shadows are sharp and black,
+sweeping across the scene as the Sun changes elevation and azimuth over a lunar day. Beneath that
+changing light, impact craters and boulders follow power-law size--frequency
+distributions~\cite{neukum2001cratering,melosh1989impact}, creating terrain that looks statistically
+similar across scales and renders individual local features ambiguous~\cite{torii2013visual}. Regolith
+reflectance is also strongly non-Lambertian, exhibiting phase-dependent limb darkening and an
+opposition surge~\cite{mcewen1991photometric,hapke2012theory} that violate brightness constancy.
+Compounding all three physical difficulties is the lack of any large, pose-annotated lunar VPR
+dataset for supervised training.
+
+These conditions raise two specific architectural questions for lunar VPR. First, how should patch
+tokens be aggregated into a global descriptor when a large, scene-dependent fraction of every frame
+(black sky, bland regolith, or deep shadow) carries no place-identifying signal? Second, how should
+local keypoint matches be integrated when detectors like SuperPoint fire predominantly along moving
+shadow boundaries?
+
+We address both questions through \textbf{Galatea}, an analytical framework and controlled empirical
+study that casts both stages of two-stage VPR as optimal-transport (OT) problems. We do not
+propose a new aggregation head; we expose the design choices inside existing pipelines and measure
+which of them matter on the Moon. Casting Stage~1 as semi-relaxed
+unbalanced OT places NetVLAD-style softmax assignment and SALAD's balanced Sinkhorn assignment at
+opposite ends of a single scalar parameter $\lambda\in[0,1]$, allowing us to predict and then
+test when the assignment mechanism matters and when it is washed out by normalisation. Casting
+Stage~2 as partial fused Gromov--Wasserstein (FGW) matching over keypoint appearance and relative
+2-D layout, combined via a saturating score-fusion rule, lets us isolate how much geometric
+structure helps compared to simple margin-aware fusion.
+
+Our investigation makes five main contributions:
 \begin{itemize}
-\item \textbf{Illumination.} There is no atmosphere to scatter light, so shadows are black and
-sharp. Over a lunar day the Sun's elevation and azimuth sweep through large ranges, and the
-same place can look entirely different at two times (\cref{fig:conds}).
-\item \textbf{Self-similarity.} Craters and boulders follow power-law size--frequency
-distributions~\cite{neukum2001cratering,melosh1989impact}, so terrain is statistically repetitive
-at every scale and individual features are weakly discriminative~\cite{torii2013visual}.
-\item \textbf{Photometry.} Regolith is strongly non-Lambertian, with phase-dependent limb
-darkening and an opposition surge~\cite{mcewen1991photometric,hapke2012theory}, which violates the
-brightness-constancy assumptions built into terrestrial descriptors.
-\item \textbf{Data.} There is no large, pose-annotated lunar VPR dataset to train on.
+\item \textbf{An unbalanced-OT assignment family (\cref{sec:uot}).} We formulate token-to-cluster
+assignment as a semi-relaxed unbalanced OT problem parameterised by $\lambda\in[0,1]$, recovering
+NetVLAD-style softmax assignment ($\lambda=0$) and SALAD ($\lambda=1$)~\cite{izquierdo2024optimal}
+exactly. We establish linear Sinkhorn contraction at rate $\lambda$, characterise the dust-bin as a
+logistic affinity gate, and prove that intra-normalisation reduces the transport plan's effect to
+per-token weights (\cref{prop:uot,prop:contraction,prop:dustbin,prop:colinv}).
+\item \textbf{Structure-aware matching and bounded fusion (\cref{sec:fgw,sec:fusion}).} We pair a
+training-free partial FGW matcher, invariant to similarity transforms of keypoint coordinates
+(\cref{prop:inv}), with a saturating fusion rule in which the local evidence needed to overturn a
+global ranking grows linearly with the global similarity margin (\cref{prop:override}).
+\item \textbf{The LunarSim-VPR benchmark (\cref{sec:bench}).}\footnote{Code and data:
+\url{https://github.com/RaunakDune/galatea-lunar-vpr}. Project page: \url{https://lunarsim.org}.}
+We release an open procedural lunar renderer and paired benchmark protocol that holds query poses
+fixed while sweeping solar elevation and azimuth systematically.
+\item \textbf{A controlled ablation of what matters (\cref{sec:exp,sec:discussion}).} Across three
+seeds and place-clustered bootstrap confidence intervals, we evaluate zero-shot terrestrial models,
+the entire $\lambda$ family under frozen and fine-tuned backbones, learnability of $\lambda$, five
+local matchers (with and without fusion and oracle 3-D coordinates), a second external simulator,
+and training-set illumination diversity.
+\item \textbf{Evaluation on real Apollo imagery (\cref{sec:real}).} We test the same models and
+matchers on Apollo~15--17 surface panoramas, covering both cross-panorama retrieval and localisation against
+DESPINA-synthesised~\cite{nelsonarcher2026despina} and shaded DEM map views.
 \end{itemize}
 
-Two design questions follow. \emph{How should tokens be aggregated} when a large and variable part of
-every image (black sky, featureless regolith, moving shadows) carries no place information? And
-\emph{how should local evidence be used} when local features respond mostly to shadow edges that move
-with the Sun? This paper answers both with a controlled study, \textbf{Galatea}, which casts each stage
-of two-stage VPR as an optimal-transport (OT) problem. Global aggregation becomes an assignment of
-tokens to clusters and a dust-bin; local verification becomes a transport between keypoint sets that
-respects their layout; and the two are combined by a fusion rule whose behaviour can be stated
-exactly. Treating the stages as OT problems makes their design choices explicit and analysable: one family
-contains the assignments of NetVLAD and SALAD as special cases, its theory predicts when the choice
-between them matters, and our experiments test those predictions with a frozen and with a fine-tuned
-backbone. We do not propose a new head; we measure which choices matter. Our contributions are:
-\begin{enumerate}
-\item \textbf{An OT family of assignments as an analysis tool} (\cref{sec:uot}). A semi-relaxed
-unbalanced OT problem defines token-to-cluster assignments indexed by one scalar $\lambda\in[0,1]$ that
-recovers the NetVLAD soft-assignment ($\lambda=0$) and the balanced Sinkhorn assignment of
-SALAD~\cite{izquierdo2024optimal} ($\lambda=1$) \emph{exactly}. We show that the Sinkhorn iterations
-converge linearly with rate $\lambda$, characterise the dust-bin as a logistic gate on cluster
-affinity, and show that intra-normalised descriptors see the transport plan only through per-token
-weights (\cref{prop:uot,prop:contraction,prop:dustbin,prop:colinv}).
-\item \textbf{OT-based global--local fusion} (\cref{sec:fgw,sec:fusion}). A training-free partial
-fused Gromov--Wasserstein (FGW) matcher scores both the appearance and the relative layout of keypoints
-and is invariant to similarity transforms (\cref{prop:inv}). A saturating fusion rule combines it with
-the global similarity; the local evidence it needs to overturn the global ranking provably grows
-linearly with the global margin (\cref{prop:override}).
-\item \textbf{LunarSim-VPR} (\cref{sec:bench})\footnote{Code and data: \url{https://github.com/RaunakDune/galatea-lunar-vpr}. Project website and interactive demo: \url{https://lunarsim.org}.}, an open, procedurally generated benchmark
-with a physically motivated renderer whose protocol separates viewpoint change from controlled
-changes in solar elevation and azimuth.
-\item \textbf{A controlled study of what matters} (\cref{sec:exp,sec:discussion}). Under identical
-training, with three seeds and confidence intervals from a paired bootstrap over places, we evaluate
-terrestrial models zero-shot, the whole assignment family with a frozen and a fine-tuned backbone,
-whether $\lambda$ can be learned, five local scorers with and without fusion and with exact 3-D
-distances, a second simulator, and the effect of
-training illumination. We distil the results into design
-guidelines for lunar VPR.
-\item \textbf{A first test on real imagery} (\cref{sec:real}) on Apollo surface panoramas, retrieved
-against other pans and against a map rendered with DESPINA from orbital elevation data, with
-global--local fusion on the panoramas.
-\end{enumerate}
-
-In simulation the assignment is a weak lever that training cannot set and is best fixed, fusion helps
-every stage-1 model, and the fusion rule has a larger effect than the choice of local matcher. On real
-Apollo photographs, however, the
-lunar-trained heads do no better than a terrestrial model used zero-shot, so these guidelines describe
-simulated data until the gap between simulation and real imagery is closed. Fusion is the exception: it
-improves every head on the real panoramas.
+The results differ between simulation and real imagery. In LunarSim-VPR, illumination diversity in the training set and margin-aware global--local fusion
+produce large, consistent gains, whereas the OT assignment relaxation $\lambda$ barely shifts
+accuracy and cannot be reliably learned; once the backbone is fine-tuned, NetVLAD-style residual
+aggregation is best. The choice of local matcher matters much less than whether a bounded fusion
+rule is used. When we move to real Apollo photographs, however, the
+large improvements from lunar fine-tuning largely disappear, leaving zero-shot DINOv2-SALAD
+competitive with lunar-trained heads. Only global--local fusion carries over reliably from
+simulation to Apollo panoramas, improving every Stage~1 descriptor we tested.
 
 % ======================================================================
 \section{Related Work}\label{sec:related}
 % ======================================================================
 \paragraph*{Global descriptors for VPR}
-VLAD~\cite{jegou2010vlad} and its trainable counterpart NetVLAD~\cite{arandjelovic2016netvlad}
-softly assign local features to clusters and sum their residuals. GeM pooling~\cite{radenovic2019gem}
-and classification-based training at scale (CosPlace~\cite{berton2022cosplace},
-EigenPlaces~\cite{berton2023eigenplaces}) give strong compact descriptors. MixVPR~\cite{alibey2023mixvpr}
-mixes feature maps with MLPs, and AnyLoc~\cite{keetha2024anyloc} showed that unsupervised aggregation
-of DINOv2~\cite{oquab2024dinov2} features generalises across domains. SALAD~\cite{izquierdo2024optimal} recast NetVLAD's assignment as balanced entropic OT
-with a dust-bin on top of a partially fine-tuned DINOv2 backbone. Our aggregator generalises SALAD
-to unbalanced OT and contains NetVLAD's assignment as a limiting case.
+Early aggregated representations such as VLAD~\cite{jegou2010vlad} and its end-to-end counterpart
+NetVLAD~\cite{arandjelovic2016netvlad} assign local features softly to learned centroids and sum
+the resulting residuals. Subsequent work explored generalised-mean (GeM)
+pooling~\cite{radenovic2019gem}, large-scale classification training (CosPlace~\cite{berton2022cosplace},
+EigenPlaces~\cite{berton2023eigenplaces}), and isotropic feature mixing (MixVPR~\cite{alibey2023mixvpr}).
+More recently, AnyLoc~\cite{keetha2024anyloc} demonstrated the cross-domain versatility of
+aggregating frozen DINOv2~\cite{oquab2024dinov2} patch tokens, and SALAD~\cite{izquierdo2024optimal}
+reformulated token assignment as balanced entropic optimal transport with a dust-bin on top of a
+partially fine-tuned DINOv2 backbone. Our Stage~1 formulation generalises SALAD's balanced transport
+to semi-relaxed unbalanced OT, recovering NetVLAD-style soft assignment as its unpenalised limit.
 
-\paragraph*{Re-ranking and matching}
-Two-stage pipelines re-rank global candidates with local evidence, for example multi-scale patch
-descriptors~\cite{hausler2021patch} or keypoint matching with geometric verification. Learned
-matchers such as SuperGlue~\cite{sarlin2020superglue} and LightGlue~\cite{lindenberger2023lightglue}
-solve (or approximate) an OT problem with dust-bins over attention-refined
-SuperPoint~\cite{detone2018superpoint} features. They are trained on terrestrial imagery and assume
-that the descriptors carry enough appearance information. Our training-free re-ranker adds a
-Gromov--Wasserstein structural term~\cite{memoli2011gromov,peyre2016gromov}, in the fused form of
-\cite{vayer2019fgw} and with partial mass~\cite{chapel2020partial}, so that matches must preserve
-relative keypoint geometry. It and our aggregator rely on entropic OT and Sinkhorn
-scaling~\cite{cuturi2013sinkhorn,peyre2019computational}, here in unbalanced form~\cite{chizat2018scaling}.
+\paragraph*{Re-ranking and local matching}
+Two-stage VPR refines global shortlists via spatial or local verification, using multi-scale patch
+descriptors~\cite{hausler2021patch} or sparse keypoint matching. Learned matchers such as
+SuperGlue~\cite{sarlin2020superglue} and LightGlue~\cite{lindenberger2023lightglue} solve (or
+approximate) an entropic OT problem with dust-bins over attention-refined
+SuperPoint~\cite{detone2018superpoint} features, relying heavily on terrestrial appearance priors.
+In contrast, our Stage~2 re-ranker is training-free and augments appearance matching with a
+Gromov--Wasserstein quadratic term~\cite{memoli2011gromov,peyre2016gromov} in the partial fused
+formulation of~\cite{vayer2019fgw,chapel2020partial}, penalising pairs that distort relative
+keypoint geometry. Both our global and local stages build on entropic Sinkhorn
+scaling~\cite{cuturi2013sinkhorn,peyre2019computational} and its unbalanced
+extensions~\cite{chizat2018scaling}.
 
 \paragraph*{Planetary localisation}
-Rovers rely on visual odometry~\cite{maimone2007mer}, and landers on terrain-relative navigation
-against orbital maps~\cite{johnson2008trn}. Lunar rovers can match craters to orbital maps~\cite{daftry2023lunarnav} or
-localise in darkness~\cite{atha2024shadownav}, with metre-level error. LunarLoc~\cite{thomas2026lunarloc}
-matches stereo-located boulders to an earlier traverse by consistent 3-D distances~\cite{lusk2021clipper},
-reaching centimetre-level error in simulation where a terrestrial NetVLAD fails. Synthetic optical images rendered from DTMs support lunar
-navigation~\cite{ceresoli2025optical}. Our DESPINA~\cite{nelsonarcher2026despina} synthesises
-photorealistic horizon views for a given location and heading with DEM-conditioned diffusion.
-Lunar crater images have been retrieved with visual and depth features~\cite{lunarcomplexfeatures}.
-Place recognition with lunar-trained descriptors under controlled illumination change remains largely
-unstudied.
+Surface rovers typically maintain short-range pose via visual odometry~\cite{maimone2007mer}, while
+landers use terrain-relative navigation against orbital imagery~\cite{johnson2008trn}. On the Moon,
+recent pipelines match detected craters to orbital maps~\cite{daftry2023lunarnav}, localise inside
+permanently shadowed regions~\cite{atha2024shadownav}, or register stereo-derived 3-D boulders
+across traverses using graph-theoretic consistency~\cite{thomas2026lunarloc,lusk2021clipper},
+achieving centimetre-level accuracy in simulation where off-the-shelf NetVLAD breaks down. Synthetic optical
+renders from orbital terrain models have also been explored for navigation~\cite{ceresoli2025optical}
+and crater retrieval~\cite{lunarcomplexfeatures}, while DEM-conditioned diffusion methods such as
+DESPINA~\cite{nelsonarcher2026despina} synthesise photorealistic lunar horizons from orbital
+elevation data. Despite this progress, how learned VPR descriptors behave under systematic lunar
+illumination changes, and which design choices survive transfer to real surface
+photographs, has remained largely unexamined.

@@ -1,16 +1,29 @@
 \subsection{Limitations}\label{sec:limits}
-Apart from \cref{sec:real}, all quantitative results come from simulation. LunarSim reproduces the statistical character of
-lunar relief and the dominant photometric effects, but it omits near-field rocks below the $0.3$\,m DEM spacing (\cref{fig:apollo}), dust, lens
-effects and most geological units. Absolute recall values are not predictions of on-Moon
-performance, and the real-image tests are small, with station-level ground truth. Finally, the queries are upright and near the database poses. A $5^\circ$ roll
-lowers the frozen reference head from $\rbBase$ to $\rbRollFive\%$ R@1 and a $30^\circ$ heading change costs
-$\rbHeadThirtyDrop$ points (supplement); levelling the image with gravity recovers most of the roll loss.
+All controlled ablations outside \cref{sec:real} use synthetic imagery. While LunarSim captures
+coarse crater statistics, horizon ridges, and regolith photometry, it omits sub-$0.3$\,m rocks
+(\cref{fig:apollo}), rover tracks, lens flare, and distinct geological units, and contains an albedo
+scaling bug in the v1 renderer that multiplies the local DEM's albedo by $0.12$ twice (causing distant
+regional massifs to appear artificially bright under ground-metered auto-exposure, likely contributing
+to simulator overfitting in fine-tuned backbones); absolute recall
+should be read as relative rather than predictive of flight performance. Our Apollo benchmarks are
+likewise small and scored at station granularity, with 15 of 19 panorama stations pairing same-EVA
+views taken within $39$\,min rather than across large solar shifts. On LunarSim, hyperparameter
+selection rests on a single validation scene and the paired bootstrap resamples places within the
+three unseen test scenes rather than across independent terrains (though the main paired gains
+remain consistent in sign across all three scenes individually). Moreover, LunarSim queries remain upright near
+database poses; in the supplement, a $5^\circ$ roll drops the frozen reference head from $\rbBase\%$
+to $\rbRollFive\%$ R@1 and a $30^\circ$ heading shift costs $\rbHeadThirtyDrop$ points; levelling the image with gravity
+recovers most of the roll loss, so a rover should level images using its IMU before retrieval.
 
 % ======================================================================
 \section{Conclusion}\label{sec:conclusion}
 % ======================================================================
-With both stages of lunar VPR cast as optimal transport, illumination-diverse training, residual
-aggregation with a fixed assignment and global--local fusion matter most in simulation. On real
-Apollo photographs only fusion carries over. Next steps are larger real benchmarks at the Apollo~15--17 sites, training on DESPINA renders
-of real terrain~\cite{nelsonarcher2026despina}, and local evidence that survives Sun changes, which neither keypoints nor boulder
-segments provided here.
+Casting two-stage VPR as optimal transport turns hidden design choices into testable predictions.
+Across our experiments, the OT relaxation $\lambda$ has little effect and cannot be reliably
+learned, so fixing $\lambda=0$ is preferable; illumination-diverse training, NetVLAD-style residual
+aggregation (when the backbone adapts), and margin-bounded fusion drive the gains in simulation.
+Real Apollo photographs expose simulator specialisation in fine-tuned backbones, leaving
+margin-aware fusion as the one mechanism that transfers to real panoramas with every head and matcher tested.
+Closing the gap to flight will require larger pose-registered Apollo benchmarks, training with
+site-grounded renders such as DESPINA~\cite{nelsonarcher2026despina} without overfitting to one
+renderer, and local features that survive extreme shadow reversals.

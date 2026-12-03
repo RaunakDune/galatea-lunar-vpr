@@ -1,24 +1,41 @@
-We ran two station-level tests on Apollo Hasselblad surface
-photographs~\cite{asuapollo} (\cref{tab:real}; protocols in the supplement). \emph{Panoramas}: the
-Apollo Lunar Surface Journal~\cite{alsj} lists the frames of each station pan. We query each
-frame of $79$ pans ($47$ stations) against the other pans of its mission, which differ in photographer,
-standpoint, heading and usually Sun elevation ($\reNq$ queries at $\reNst$ stations of Apollo~15--17). \emph{Rendered map}: we rendered $12$ headings at $\rrNst$ Apollo~15 stations from the $2$\,m LROC
-NAC elevation model~\cite{robinson2010lroc} under the Sun of each station, with DESPINA~\cite{nelsonarcher2026despina}
-and as shaded renders; $\rrNq$ frames from $\rrNpans$ pans are the queries.
+Because synthetic benchmarks cannot establish real-world transfer on their own, we ran two
+station-level retrieval evaluations on scanned Apollo Hasselblad surface photographs~\cite{asuapollo}
+(\cref{tab:real}; curation and bootstrap details in the supplement). In the \emph{Panoramas}
+benchmark, we parse Apollo Lunar Surface Journal~\cite{alsj} station lists into $79$ single-standpoint
+$60$\,mm panoramas across $47$ stations and query each frame against all other panoramas from the
+same mission ($\reNq$ scored queries across $\reNst$ stations in Apollo~15--17), spanning changes in
+astronaut standpoint, heading, and---at the four ALSEP/LM stations spanning multiple EVAs---solar
+elevation (the remaining fifteen stations pair same-EVA panoramas taken within $39$\,min). In the \emph{Rendered-map} benchmark, we
+render $12$ headings at $\rrNst$ Apollo~15 stations from the $2$\,m LROC NAC DEM~\cite{robinson2010lroc}
+under each station's ephemeris Sun, both as plain shaded renders and via
+DESPINA~\cite{nelsonarcher2026despina}, and query $\rrNq$ real frames from $\rrNpans$ panoramas
+against that synthetic map.
 
 \input{tab_real}
 
-On the panoramas no lunar-trained head is clearly better than the zero-shot DINOv2-SALAD ($\reZs\%$, 95\% CI
-$[\reZsLo,\reZsHi]$). The fine-tuned OT head differs from it by
-$\reFtGalVsZsMean$ points ($[\reFtGalVsZsLo,\reFtGalVsZsHi]$), so the fine-tuning gain seen on LunarSim
-does not appear. GeM is again the weakest head. Against the
-rendered map the zero-shot model is at chance, and only the fine-tuned heads are above it (NetVLAD
-$\rrFtNvD\%$, $[\rrFtNvDLo,\rrFtNvDHi]$). DESPINA views raise fine-tuned NetVLAD by $\rrFtNvDmS$ points over
-shaded renders, but the interval $[\rrFtNvDmSLo,\rrFtNvDmSHi]$ includes zero.
+On real Apollo panoramas, the large in-domain advantage of illumination-diverse lunar training disappears
+(\cref{tab:real}, left). Zero-shot DINOv2-SALAD reaches $\reZs\%$ R@1 (95\% CI $[\reZsLo,\reZsHi]$),
+and no illumination-diverse lunar-trained model separates from it statistically: fine-tuned OT differs by
+$\reFtGalVsZsMean$ points ($[\reFtGalVsZsLo,\reFtGalVsZsHi]$), and frozen heads sit slightly lower
+while GeM remains weakest ($\reGem\%$). Consistent with 15 of 19 stations pairing same-EVA views under
+near-identical Sun angles (analogous to LunarSim C0), the single-seed single-illumination frozen SALAD
+head actually reaches $\reSalFix\%$ ($\reSalFixVsZsMean$ vs.\ zero-shot, CI
+$[\reSalFixVsZsLo,\reSalFixVsZsHi]$), whereas diverse-Sun training trades matched-light recall for
+cross-illumination robustness. Against the rendered Apollo~15 map (\cref{tab:real}, right),
+where chance recall is $\rrChance\%$, zero-shot DINOv2-SALAD sits at chance on DESPINA views
+($\rrZsD\%$) and reaches $\rrZsS\%$ on shaded DEMs; only the fine-tuned heads rise noticeably above
+chance on DESPINA, with fine-tuned NetVLAD reaching $\rrFtNvD\%$ ($[\rrFtNvDLo,\rrFtNvDHi]$; the
+sole model whose $95\%$ interval clears the $\rrChance\%$ baseline) and fine-tuned OT reaching
+$\rrFtGalD\%$ ($[\rrFtGalDLo,\rrFtGalDHi]$). Comparing DESPINA against plain shaded renders yields
+$\rrFtNvDmS$ points for fine-tuned NetVLAD, though the wide interval $[\rrFtNvDmSLo,\rrFtNvDmSHi]$
+includes zero.
 
-\paragraph*{Re-ranking}
-We re-ranked each head's top~10 on the panoramas with the parameters tuned on LunarSim. Fusion adds
-$\apGainLo$--$\apGainHi$ points for every head and scorer, all intervals above zero; tuned on the other two
-missions instead, it adds $\apLomoLo$--$\apLomoHi$. The scorers lie within $\apScorerSpread$ points of each other, and unlike in simulation the
-local score alone also helps ($+\apLocGainLo$ to $+\apLocGainHi$). Boulder segments in the style of LunarLoc,
-matched with CLIPPER, change R@1 by $\apBoulderLo$ to $+\apBoulderHi$ points.
+\paragraph*{Re-ranking on Apollo}
+In contrast to Stage~1 fine-tuning, Stage~2 fusion transfers directly to real panoramas even with
+$(\beta,\kappa)$ copied from the LunarSim validation scene, adding $\apGainLo$--$\apGainHi$ points
+to every head and scorer (all 95\% CIs strictly positive; leave-one-mission-out tuning yields
+$\apLomoLo$--$\apLomoHi$). All four keypoint scorers lie within $\apScorerSpread$ points, and
+unlike in LunarSim, local-only sorting also helps ($+\apLocGainLo$ to $+\apLocGainHi$), likely because
+most same-station Apollo pans share near-identical solar angles and dense sub-$0.3$\,m rock and hardware
+texture. Matching FastSAM boulder segments with CLIPPER changes R@1 by only $\apBoulderLo$ to
+$+\apBoulderHi$ points.

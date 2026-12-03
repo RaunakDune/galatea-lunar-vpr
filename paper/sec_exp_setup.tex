@@ -1,37 +1,45 @@
 \subsection{Setup}\label{sec:setup}
 \paragraph*{Compared methods}
-\emph{Zero-shot terrestrial models} use their official weights: CosPlace-R50~\cite{berton2022cosplace}
-($512$-D), EigenPlaces-R50~\cite{berton2023eigenplaces} ($2048$-D) and DINOv2-SALAD~\cite{izquierdo2024optimal}
-($8448$-D, trained on GSV-Cities~\cite{alibey2022gsv}). \emph{Lunar-trained heads} all start from the
-SALAD-fine-tuned DINOv2 ViT-B/14 backbone and share the training data, the loss and the schedule; they
-differ only in the aggregation. Besides GeM~\cite{radenovic2019gem} ($1280$-D) and
-NetVLAD~\cite{arandjelovic2016netvlad} (residuals to $k$-means-initialised centroids, $64\times128$ +
-scene token, $8448$-D), we evaluate members of the OT family of \cref{sec:uot}, which share SALAD's
-aggregation and differ only in the assignment: $\lambda=0$ (softmax + dust-bin), fixed $\lambda=0.25$,
-$0.5$ and $0.75$, $\lambda=1$ (SALAD), with and without the dust-bin at the end points, and a trainable
-$\lambda$ initialised at $0.1$, $0.5$ or $0.9$. The re-ranking, ablation and robustness experiments use
-the \emph{reference head}: the trainable head initialised at $0.5$, whose $\lambda$ stays at $0.50$
-(\cref{sec:family}), so that it behaves as the fixed $\lambda=0.5$ member. All $8448$-D heads have almost identical parameter
-counts. Each head is trained either on a \emph{frozen} backbone or \emph{fine-tuned} jointly with the
-last four ViT blocks, as in SALAD. For stage~2 we compare five local scorers on the same
-SuperPoint keypoints (top $384$ by score) and top-$K=10$ candidates: mutual nearest neighbours
-with cosine $>0.7$ (MNN), training-free entropic OT with dust-bins (UOT, appearance only), the learned LightGlue
-matcher~\cite{lindenberger2023lightglue}, our partial FGW, and CLIPPER~\cite{lusk2021clipper}, the
-matcher of LunarLoc~\cite{thomas2026lunarloc}, which keeps the largest set of descriptor matches whose
-pairwise distances agree. Each is used with and without MAGSAC++ verification.
+As terrestrial baselines we evaluate official public weights for CosPlace-R50~\cite{berton2022cosplace}
+($512$-D), EigenPlaces-R50~\cite{berton2023eigenplaces} ($2048$-D), and DINOv2-SALAD~\cite{izquierdo2024optimal}
+($8448$-D, trained on GSV-Cities~\cite{alibey2022gsv}). Every lunar-trained Stage~1 model starts
+from SALAD's GSV-Cities-fine-tuned DINOv2 ViT-B/14 backbone with a freshly initialised aggregation
+head, and trains on identical data, loss, and schedule so that differences reflect aggregation
+alone. Alongside GeM~\cite{radenovic2019gem} ($1280$-D) and NetVLAD~\cite{arandjelovic2016netvlad}
+($64\times128$ residuals to $k$-means-initialised centroids plus scene token, $8448$-D), we sweep
+the OT assignment family of \cref{sec:uot}: $\lambda=0$ (softmax with dust-bin), fixed
+$\lambda\in\{0.25,0.5,0.75\}$, $\lambda=1$ (SALAD), dust-bin ablations at both endpoints, and
+trainable $\lambda$ initialised at $0.1$, $0.5$, or $0.9$. Standard NetVLAD also
+differs from the $\lambda=0$ no-dust-bin OT head in its $\ell_2$-normalised reduced features,
+linear assignment projection, and $k$-means initialisation (\cref{sec:family}). We use the trainable $\lambda$ head initialised at $0.5$ (whose $\lambda$ remains at
+$0.50$ after training) as a fixed mid-family \emph{reference head} for the Stage~2, ablation, and
+robustness experiments, while testing the main Stage~2 findings across NetVLAD and other seeds as
+well. All OT heads share $1.41\mathrm{M}$ parameters (while NetVLAD uses $1.00\mathrm{M}$, omitting the
+two-layer score MLP on raw tokens), and each is evaluated both with a \emph{frozen} backbone and with
+the last four ViT blocks \emph{fine-tuned} jointly.
+
+For Stage~2, five local scorers re-rank the top-$K=10$ candidates using the same SuperPoint
+keypoints (up to $384$ per image): mutual nearest neighbours with cosine similarity $>0.7$ (MNN),
+appearance-only entropic OT with dust-bins (UOT), the learned terrestrial LightGlue
+matcher~\cite{lindenberger2023lightglue}, our partial FGW matcher (\cref{sec:fgw}), and
+CLIPPER~\cite{lusk2021clipper} (used in LunarLoc~\cite{thomas2026lunarloc} to find the largest
+pairwise-distance-consistent match set). Each scorer is tested raw and with MAGSAC++ fundamental-matrix
+verification.
 
 \paragraph*{Implementation}
-Images are resized to $210\times280$ for the ViT ($n=300$ tokens). Heads are trained with AdamW
-(learning rate $4\cdot10^{-4}$, one-cycle schedule, weight decay $10^{-4}$) for $500$ steps of $24$
-places $\times$ $4$ views, using the multi-similarity loss (positive and negative scales $1$ and $50$,
-miner margin $0.1$). Sinkhorn uses $L=3$ iterations, $m=64$ clusters and $d_h=128$. All heads in \cref{tab:main,tab:family}
-are run with three seeds (mean $\pm$ standard deviation); the ablations use one
-seed. Confidence intervals are 95\% paired bootstraps over the $450$ test places: each place is resampled
-with all seven of its queries, because the queries of one place under different Suns are correlated. For stage~2, the structural weight $\alpha\in\{0,0.3,0.6\}$ (chosen: $0.3$) and the fusion
-parameters $\beta,\kappa$ are selected on the validation scene only. $\varepsilon_\ell=0.05$ and the
-dust-bin cost $c_b=0.25$ (for appearance-only OT, a cosine of $0.75$) are fixed a priori, and MAGSAC++ uses a $1.5$\,px threshold.
-Fine-tuned heads are trained for $1000$ steps with the same sampler and loss; the backbone learning
-rate ($10^{-4}$) was selected on the validation scene from $\{10^{-5},\dots,10^{-3}\}$ with the reference
-head (supplement) and used for every head. The frozen-backbone results in \cref{tab:main,tab:rerank}
-were computed on a $2$-core CPU; fine-tuning and \cref{tab:family} used NVIDIA Tesla P40 GPUs, on which
-a re-run of all frozen-backbone heads reproduces the CPU results within seed noise (supplement).
+Input images are resized to $210\times280$ ($n=300$ patch tokens). Frozen-backbone heads train for
+$500$ steps using AdamW (learning rate $4\cdot10^{-4}$, one-cycle schedule, weight decay $10^{-4}$)
+on batches of $24$ places $\times$ $4$ views with multi-similarity loss (positive scale $1$,
+negative scale $50$, miner margin $0.1$). OT heads use $L=3$ Sinkhorn steps, $m=64$ clusters, and
+$d_h=128$. Main results (\cref{tab:main,tab:family}) report mean$\pm$standard deviation over three
+random seeds; single-factor ablations use seed~0. To respect the correlation across the seven Sun
+conditions at each location, $95\%$ confidence intervals (CIs) are computed via paired bootstrap
+resampling over the $450$ test places (drawing each place together with all seven of its queries).
+For Stage~2, only the validation scene is used to select the FGW structural weight
+$\alpha\in\{0,0.3,0.6\}$ (yielding $0.3$) and fusion parameters $(\beta,\kappa)$; we fix
+$\varepsilon_\ell=0.05$, dust-bin cost $c_b=0.25$ (corresponding to cosine $0.75$ in UOT), and a
+$1.5$\,px MAGSAC++ inlier threshold a priori. Joint fine-tuning runs for $1000$ steps with the same
+sampler and loss, using a backbone learning rate of $10^{-4}$ chosen on validation from
+$\{10^{-5},\dots,10^{-3}\}$ (supplement). Frozen-backbone runs in \cref{tab:main,tab:rerank} ran on
+a $2$-core CPU, whereas fine-tuning and \cref{tab:family} ran on NVIDIA Tesla P40 GPUs; re-running
+all frozen heads on GPU reproduces the CPU numbers within seed noise (supplement).
