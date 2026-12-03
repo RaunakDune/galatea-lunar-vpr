@@ -1,61 +1,68 @@
 \input{tab_family}
 
 \subsection{The assignment family with a frozen backbone}\label{sec:family}\label{sec:stage1}
-Training only the aggregation head on illumination-diverse LunarSim scenes lifts R@1 from
-$\zsSaladRone\%$ to $\galRone\%$ (reference head, three seeds; paired gain $\gainZsMean$ points, 95\% CI
-$[\gainZsLo,\gainZsHi]$) and mean R@1 over the three hardest conditions (C2, C5, C6) from
-$\zsSaladHard\%$ to $\galHard\%$ (\cref{tab:main}). All cluster-based heads clearly beat every
-zero-shot model, whereas GeM pooling of the same frozen tokens does not ($\gemRone\%$), presumably
-because global pooling cannot separate place-specific from illumination-dependent
-tokens~\cite{izquierdo2024optimal}.
+Training an aggregation head on illumination-diverse LunarSim scenes with the backbone frozen
+already yields a large jump over zero-shot retrieval: the reference head lifts overall R@1 from
+$\zsSaladRone\%$ to $\galRone\%$ (paired gain $\gainZsMean$ points, 95\% CI
+$[\gainZsLo,\gainZsHi]$) and raises mean R@1 on the three hardest lighting conditions (C2, C5, C6)
+from $\zsSaladHard\%$ to $\galHard\%$ (\cref{tab:main}). Every cluster-based head clears the
+zero-shot models by a wide margin, whereas GeM pooling over the same frozen tokens lags behind at
+$\gemRone\%$, consistent with global average/power pooling mixing place-relevant terrain tokens
+with sky and shadow tokens~\cite{izquierdo2024optimal}.
 
-\Cref{tab:family} (left) confirms prediction (P1). With a dust-bin, every value of $\lambda$ from $0$
-to $1$ reaches the same R@1 within seed noise (spread across fixed $\lambda$: $\famFrLamRange$ points).
+Across the OT family on frozen tokens, prediction (P1) holds (\cref{tab:family}, left).
+When a dust-bin is present, sweeping $\lambda$ from $0$ to $1$ shifts R@1 by at most
+$\famFrLamRange$ points, within seed-to-seed variance. A trainable $\lambda$ does not
+change this: at the default learning rate it barely moves from initialisation ($\lamFrInitLo$,
+$\lamFrGal$, $\lamFrInitHi$ from $0.1$, $0.5$, $0.9$), largely because AdamW steps the logit
+$\theta$ by only about one learning rate per step ($\sim 0.1$ over $500$ iterations, short of the
+$2.2$ needed to move from $0.9$ to $0.5$). Raising the learning rate $100\times$ on $\lambda$ and
+$z$ lets $\lambda$ travel upward from every starting point (reaching $\lamFrFastLoMin$--$\lamFrFastLoMax$
+from $0.1$, $\lamFrFastMidMin$--$\lamFrFastMidMax$ from $0.5$, and $\lamFrFastHiMin$--$\lamFrFastHiMax$
+from $0.9$), yet it neither converges to a shared value nor alters accuracy (all six trainable rows
+span $\famFrTrainRange$ points; $0.9$ vs.\ $0.1$ at $100\times$ differs by $\famFrFastHiVsLoMean$,
+CI $[\famFrFastHiVsLoLo,\famFrFastHiVsLoHi]$). As (P2) predicts, the metric loss landscape is too
+flat in $\lambda$ to select an operating point. The endpoints nonetheless allocate mass very
+differently: balanced SALAD routes $\salDust\%$ of token mass to the
+dust-bin (correlating with image sky fraction at $\rho=\salSkyCorr$, cluster-mass CV $\salCV$),
+whereas the reference head routes only $\galDust\%$ (CV $\galCV$). Intra-normalisation removes
+cluster-mass scale completely (\cref{prop:colinv}), leaving only a minor token re-weighting that
+frozen retrieval does not notice.
 
-A trainable $\lambda$ ends where it starts (from $0.1$, $0.5$, $0.9$: $\lamFrInitLo$, $\lamFrGal$,
-$\lamFrInitHi$), which says little about (P2): AdamW moves $\theta$ by about one learning rate per step,
-so $\theta$ can travel only about $0.1$ in $500$ steps, whereas $\lambda=0.9\to0.5$ needs $2.2$. With a $100\times$ learning rate on
-$\lambda$ and $z$, $\lambda$ does move, upward from every start (from $0.1$: $\lamFrFastLoMin$--$\lamFrFastLoMax$;
-from $0.5$: $\lamFrFastMidMin$--$\lamFrFastMidMax$; from $0.9$: $\lamFrFastHiMin$--$\lamFrFastHiMax$),
-but does not converge to a common value, and accuracy does not change (all six trainable rows within
-$\famFrTrainRange$ points; start $0.9$ vs.\ $0.1$ at $100\times$: $\famFrFastHiVsLoMean$, CI
-$[\famFrFastHiVsLoLo,\famFrFastHiVsLoHi]$). The loss has a weak slope in $\lambda$ that does not
-affect retrieval, as (P2) predicts, so training cannot select $\lambda$, although the heads spend mass
-very differently: the balanced head sends $\salDust\%$ of the token mass to the
-dust-bin, an amount that tracks the sky fraction of the image ($\rho=\salSkyCorr$), the reference head
-only $\galDust\%$ (coefficient of variation of cluster mass $\galCV$ vs.\ $\salCV$). Intra-normalisation removes the difference in cluster mass exactly (\cref{prop:colinv}); the
-difference in dust-bin mass survives only as a token re-weighting, which here does not matter.
-
-The dust-bin shows where the heuristic behind (P1) fails. At $\lambda=0$ it changes only the token
-weights $w_i$ slightly and is irrelevant ($\famFrNDvsDMean$ points without it, CI
-$[\famFrNDvsDLo,\famFrNDvsDHi]$). At $\lambda=1$ it is essential ($\famFrSalNDvsDMean$, CI
-$[\famFrSalNDvsDLo,\famFrSalNDvsDHi]$): without a place to put surplus mass, the balanced constraint
-pushes abundant tokens, sky included, into clusters they barely resemble; in \eqref{eq:colinv} it
-raises exactly their weights $w_i$. Residual NetVLAD aggregation is slightly
-below the OT heads on frozen tokens ($\famFrNv\%$).
+Removing the dust-bin shows where this invariance ends. At $\lambda=0$, dropping the
+dust-bin leaves accuracy unchanged ($\famFrNDvsDMean$ points, CI $[\famFrNDvsDLo,\famFrNDvsDHi]$)
+because token weights change only slightly. At $\lambda=1$, however, removing the dust-bin drops
+R@1 by $\famFrSalNDvsDMean$ points (CI $[\famFrSalNDvsDLo,\famFrSalNDvsDHi]$): without an overflow
+sink, the hard cluster-capacity constraint forces abundant uninformative tokens (including black
+sky) into clusters they poorly match, inflating their weights $w_i$ in \eqref{eq:colinv}. Residual
+NetVLAD trails the dust-bin OT heads slightly on frozen tokens ($\famFrNv\%$).
 
 \subsection{The assignment family with a fine-tuned backbone}\label{sec:ft}
-Fine-tuning the last four backbone blocks together with the head (\cref{tab:main}, bottom) improves
-every head substantially: GeM by $\ftGemGain$, NetVLAD by $\ftNvGain$, SALAD by $\ftSalGain$ and the
-reference head by $\ftGalGain$ points R@1 (CI $[\ftGainLo,\ftGainHi]$; hard conditions:
-$\galHard\%\to\ftGalHard\%$). Within the OT family the spread stays small (\cref{tab:family},
-right): the fixed values of $\lambda$ lie within $\famFtLamRange$ points of each other, and the dust-bin changes R@1 by about one point at most
-($\lambda=0$: $\famFtNDvsDMean$ $[\famFtNDvsDLo,\famFtNDvsDHi]$; $\lambda=1$:
-$\famFtSalNDvsDMean$ $[\famFtSalNDvsDLo,\famFtSalNDvsDHi]$), presumably because the backbone learns to
-make uninformative tokens harmless. A trainable $\lambda$ again stays where it starts ($\lamFtInitLo$,
-$\lamFtGal$, $\lamFtInitHi$), but here the start matters: from $0.9$ the head reaches $\famFtInitHi\%$,
-$\famFtInitHiVsGalMean$ points above the reference head started at $0.5$ (CI
-$[\famFtInitHiVsGalLo,\famFtInitHiVsGalHi]$) and level with SALAD ($\famFtInitHiVsSalMean$, CI
-$[\famFtInitHiVsSalLo,\famFtInitHiVsSalHi]$); from $0.1$ it stays $\famFtInitLoVsZeroMean$ points below
-the fixed $\lambda=0$ member (CI $[\famFtInitLoVsZeroLo,\famFtInitLoVsZeroHi]$). A trainable $\lambda$ thus adds variance
-without a way to find a good value.
+Allowing the last four ViT blocks to adapt alongside the head (\cref{tab:main}, bottom) adds
+$11$--$19$ points across every architecture: GeM gains $\ftGemGain$, NetVLAD $\ftNvGain$, SALAD
+$\ftSalGain$, and the reference head $\ftGalGain$ points R@1 (CI $[\ftGainLo,\ftGainHi]$, lifting
+hard-condition recall from $\galHard\%$ to $\ftGalHard\%$). Even with trainable tokens, fixed
+values of $\lambda$ stay packed within $\famFtLamRange$ points of one another (\cref{tab:family},
+right), and the dust-bin now changes R@1 by at most around one point ($\lambda=0$: $\famFtNDvsDMean$
+$[\famFtNDvsDLo,\famFtNDvsDHi]$; $\lambda=1$: $\famFtSalNDvsDMean$ $[\famFtSalNDvsDLo,\famFtSalNDvsDHi]$),
+presumably because fine-tuned ViT blocks learn to suppress sky and shadow tokens upstream. A trainable
+$\lambda$ still freezes near its starting value ($\lamFtInitLo$, $\lamFtGal$, $\lamFtInitHi$), but
+now initialisation introduces noticeable variance: starting at $0.9$ reaches $\famFtInitHi\%$,
+outperforming the $0.5$-initialised reference head by $\famFtInitHiVsGalMean$ points (CI
+$[\famFtInitHiVsGalLo,\famFtInitHiVsGalHi]$) and matching SALAD ($\famFtInitHiVsSalMean$, CI
+$[\famFtInitHiVsSalLo,\famFtInitHiVsSalHi]$), while starting at $0.1$ trails fixed $\lambda=0$ by
+$\famFtInitLoVsZeroMean$ points (CI $[\famFtInitLoVsZeroLo,\famFtInitLoVsZeroHi]$). Letting
+$\lambda$ float during fine-tuning therefore adds sensitivity without giving training a way
+to choose a good value (and note that the paired bootstrap resamples test places over fixed three-seed
+means, omitting seed-to-seed variance of roughly $0.8$--$1.4$ points).
 
-The largest difference among the heads lies outside the OT family. NetVLAD, which aggregates residuals to
-$k$-means-initialised centroids, becomes the best head ($\ftNvRone\pm\ftNvRonesd\%$). Its closest
-OT relative, $\lambda=0$ without a dust-bin, uses the same softmax assignment and no dust-bin, yet
-falls behind (NetVLAD minus OT: $\famFtNvVsNDMean$ points, CI $[\famFtNvVsNDLo,\famFtNvVsNDHi]$).
-NetVLAD, however, sums residuals of $\ell_2$-normalised reduced features to centroids and initialises
-centroids and assignment scores by $k$-means, whereas the OT heads sum the features themselves and
-score tokens with a randomly initialised MLP. With trainable tokens the difference between the two heads therefore lies in this
-\emph{aggregation} design, since both use the same assignment; on frozen tokens the same
-comparison favours the OT head ($\famFrNvVsNDMean$ points for NetVLAD).
+The largest Stage~1 difference lies outside the OT assignment parameter. Once the backbone is
+fine-tuned, NetVLAD climbs to $\ftNvRone\pm\ftNvRonesd\%$, beating its closest OT counterpart
+($\lambda=0$ without a dust-bin) by $\famFtNvVsNDMean$ points (CI $[\famFtNvVsNDLo,\famFtNvVsNDHi]$).
+Because both heads use the exact same row-wise softmax assignment and omit the dust-bin, the margin
+stems from the remaining bundled differences in NetVLAD's design: it $\ell_2$-normalises the
+reduced features $\mathbf{h}_i$, sums residuals relative to $k$-means-initialised centroids, and
+scores clusters linearly over $\mathbf{h}_i$, whereas the OT heads sum unnormalised features and
+score raw tokens via a randomly initialised MLP. On frozen tokens that same bundle slightly
+favours the OT head ($\famFrNvVsNDMean$ points for NetVLAD); once tokens can adapt, NetVLAD-style
+residual aggregation is clearly ahead.

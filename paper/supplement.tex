@@ -32,7 +32,7 @@ twelve blocks were used for the main results; other choices may change the ranki
 
 \paragraph*{Cross-hardware reproduction} All frozen-backbone runs of the main paper were executed on a
 $2$-core CPU. We re-ran them with identical code on NVIDIA Tesla P40 GPUs, after re-extracting the frozen
-features on the GPU (the zero-shot baselines reproduce exactly: $26.8$, $28.1$ and $35.8\%$ R@1), and
+features on the GPU (the zero-shot baselines reproduce exactly: $\zsCosRone$, $\zsEigRone$ and $\zsSaladRone\%$ R@1), and
 added two seeds for the four main heads (Table~\ref{tab:repro}). All means agree within one standard deviation,
 and every conclusion of the paper holds. The single-seed ablations also reproduce: single-illumination
 training gives $47.8\%$ (CPU: $\fixIllRone\%$).
@@ -89,10 +89,10 @@ error bars: std). Roll axes are square-root scaled; dotted line: chance ($2.2\%$
 \end{figure*}
 \input{tab_robust}
 
-\paragraph*{Roll} Roll is the most damaging factor. A $1^\circ$ roll already costs the frozen reference head
-$\rbRollOneDrop$ points (paired 95\% CI $[\rbRollOneLo,\rbRollOneHi]$), $5^\circ$ leaves $\rbRollFive\%$ and
-$15^\circ$ $\rbRollFifteen\%$. From $45^\circ$ on, no model exceeds $\rbRollBigMax\%$; upside down, frozen
-the reference head reaches $\rbRollUpside\%$ and fine-tuned NetVLAD $\rbFtNvRollUpside\%$. Fine-tuning does not remove the sensitivity:
+\paragraph*{Roll} Roll is the most damaging perturbation. A $1^\circ$ roll already costs the frozen reference head
+$\rbRollOneDrop$ points (paired 95\% CI $[\rbRollOneLo,\rbRollOneHi]$), $5^\circ$ leaves $\rbRollFive\%$, and
+$15^\circ$ leaves $\rbRollFifteen\%$. From $45^\circ$ onward, no model exceeds $\rbRollBigMax\%$; upside down,
+the frozen reference head reaches $\rbRollUpside\%$ and fine-tuned NetVLAD $\rbFtNvRollUpside\%$. Fine-tuning does not eliminate this sensitivity:
 fine-tuned NetVLAD falls from $\rbFtNvBase$ to $\rbFtNvRollFive\%$ at $5^\circ$. No training or database image
 is rolled, and DINOv2 tokens are not rotation-invariant. Levelling the image with gravity recovers most of
 the loss. Upside down, it brings the frozen reference head back to $\rbDerotGal\%$ and fine-tuned NetVLAD to
@@ -229,10 +229,11 @@ LunarLoc detected in each frame, as 3-D centroids from FastSAM and stereo. On se
 same route we scored each candidate with CLIPPER on these centroids (all-to-all associations, tolerance
 $\epsilon\in\{0.05,0.1,0.2,0.4\}$\,m); $\epsilon$ and $(\beta,\kappa)$ were tuned on the other pairs. On the Apollo
 panoramas we ran FastSAM (FastSAM-x) on every frame and kept masks with LunarLoc's position, size and shape filters,
-with the size limits in pixels (area $0.05$--$5\%$ of the frame, eigenvalue ratio at most $3$, compactness at least
-$0.5$), which leaves a median of $5$ segments per frame; CLIPPER then compares segment centroids in the image
-($\epsilon=16$ pixels). Table~\ref{tab:boulders} gives the results. Boulders add little in either setting, partly because
-many frames show fewer than three of them.
+with the size limits in pixels (area $0.05$--$5\%$ of the frame, principal-axis ratio---square root of
+the covariance eigenvalue ratio---at most $3$, compactness at least $0.5$), which leaves a median of $5$
+segments per frame; CLIPPER then compares segment centroids in the image ($\epsilon=16$ pixels, scoring
+pairs where both frames retain at least three segments). Table~\ref{tab:boulders} gives the results.
+Boulders add little in either setting.
 \input{tab_ext_supp}
 
 \end{document}

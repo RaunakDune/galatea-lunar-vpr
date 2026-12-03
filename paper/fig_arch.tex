@@ -41,9 +41,10 @@
   label={[orange!60!black]below:Stage 2: training-free structure-aware re-ranking and global--local fusion}] {};
 \end{scope}
 \end{tikzpicture}
-\caption{Galatea. Stage~1 assigns ViT tokens to $m$ clusters and a dust-bin by semi-relaxed
-unbalanced OT with relaxation $\lambda$ ($\lambda{=}0$: NetVLAD, $\lambda{=}1$: SALAD) and
-aggregates them into a global descriptor. Stage~2 re-scores the top-$K$ candidates by partial FGW
-matching of keypoints and fuses local and global scores.}
+\caption{Overview of the two-stage OT framework studied in Galatea. Stage~1 maps ViT patch tokens
+to $m$ clusters and a dust-bin via semi-relaxed unbalanced OT with relaxation $\lambda$
+($\lambda{=}0$: NetVLAD-style softmax with dust-bin; $\lambda{=}1$: SALAD) and aggregates them into
+a global descriptor. Stage~2 re-scores the top-$K$ global candidates via partial FGW keypoint
+matching and combines local and global evidence through a bounded fusion rule.}
 \label{fig:arch}
 \end{figure*}

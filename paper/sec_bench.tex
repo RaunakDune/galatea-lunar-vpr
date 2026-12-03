@@ -1,67 +1,63 @@
 % ======================================================================
 \section{The LunarSim-VPR Benchmark}\label{sec:bench}
 % ======================================================================
-No public lunar surface dataset combines dense pose ground truth with systematic illumination
-coverage. We therefore built a lightweight, reproducible renderer that targets the three properties
-that make lunar VPR hard: self-similar relief, hard shadows and non-Lambertian photometry. It does
-not replace real data (\cref{sec:limits}), but it lets us vary one factor at a time with exact
-ground truth. It complements DESPINA~\cite{nelsonarcher2026despina}, which produces realistic
-appearance for real sites from LRO DEMs but does not expose explicit control of the Sun direction.
+Evaluating illumination robustness systematically is difficult on real lunar photographs because
+Apollo frames lack dense, continuous pose annotations and rarely revisit the exact same viewpoint
+across a full solar cycle. To isolate individual factors under exact pose ground truth, we built a
+lightweight procedural renderer, LunarSim. It is not a substitute for real flight imagery
+(\cref{sec:limits}), nor does it aim for the photorealistic site-specific synthesis of
+DESPINA~\cite{nelsonarcher2026despina} (which renders real LRO DEMs but does not expose explicit
+solar-angle sweeps). Instead, LunarSim targets the three physical traits that make lunar VPR hard:
+multi-scale self-similar relief, hard cast shadows, and non-Lambertian regolith photometry.
 
 \paragraph*{Terrain}
-Each scene combines a \emph{regional} DEM ($16$\,m/px, $16.4$\,km) and a \emph{local} DEM
-($0.3$\,m/px, $614$\,m) blended into its centre. Both start from fractional-Brownian relief
-(power spectrum $\propto k^{-\gamma}$, $\gamma\in[2.2,3.2]$). Craters are drawn from an
+Each synthetic site nests a $614$\,m local DEM ($0.3$\,m/px) inside a $16.4$\,km regional DEM
+($16$\,m/px) via a cosine edge blend. Both grids begin as fractional-Brownian surfaces (power
+spectrum $\propto k^{-\gamma}$, $\gamma\in[2.2,3.2]$), onto which craters are stamped from an
 equilibrium-like cumulative size--frequency distribution $N(>D)=cD^{-2}$~\cite{melosh1989impact}
-($D\in[60,2500]$\,m regionally and $[1.5,120]$\,m locally) and stamped with a bowl--rim--ejecta
-profile whose depth-to-diameter ratio ($0.04$--$0.2$) and rim height depend on a random degradation
-state. Fresh craters get bright albedo halos and ejecta boulders. Four to seven distant massifs
-($200$--$700$\,m high, $4$--$7.5$\,km away) give a horizon silhouette, as at the Apollo~17 site
-(\cref{fig:apollo}).
-
+spanning $D\in[60,2500]$\,m regionally and $D\in[1.5,120]$\,m locally. Each crater's bowl profile,
+rim height, and depth-to-diameter ratio ($0.04$--$0.2$) reflect a randomly sampled degradation
+state, with fresh craters receiving bright ejecta halos and surrounding boulders. Four to seven
+distant massifs ($200$--$700$\,m tall at $4$--$7.5$\,km range) anchor the horizon silhouette in a
+manner reminiscent of Apollo~17 (\cref{fig:apollo}).
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/apollo_vs_sim.pdf}
-\caption{Real Apollo~11 surface photographs~\cite{apollo11} (top) and LunarSim renders (bottom).
-The renderer reproduces the black sky, the horizon structure and the shading statistics of
-low-Sun regolith. It under-resolves near-field rocks smaller than the $0.3$\,m DEM spacing, a
-limitation discussed in \cref{sec:limits}.}
+\caption{Real Apollo~11 surface photographs~\cite{apollo11} (top) compared against LunarSim
+renders (bottom). The renderer captures the black sky, distant horizon ridges, and low-Sun
+regolith shading, while omitting sub-$0.3$\,m near-field rocks and pebbles (\cref{sec:limits}).}
 \label{fig:apollo}
 \end{figure}
 
 \paragraph*{Photometry and shadows}
-Radiance follows the lunar-Lambert function of McEwen~\cite{mcewen1991photometric},
-$I\propto A\,[2L(g)\cos i/(\cos i+\cos e)+(1-L(g))\cos i]$, with phase-dependent $L(g)$. It is
-multiplied by a Hapke-style shadow-hiding opposition term
-$1+B_0/(1+\tan(g/2)/h)$~\cite{hapke2012theory}, where $i$, $e$ and $g$ are the incidence, emission and
-phase angles. Cast shadows are computed from both DEMs (so massifs shade the valley at low Sun),
-averaged over the $0.53^\circ$ solar disk to produce penumbrae. A weak ambient term models
-earthshine and inter-reflection, and a footprint-faded micro-relief bump map adds sub-grid regolith
-texture.
+Surface radiance follows McEwen's lunar-Lambert model~\cite{mcewen1991photometric},
+$I\propto A\,[2L(g)\cos i/(\cos i+\cos e)+(1-L(g))\cos i]$, with phase-dependent limb-darkening
+$L(g)$, modulated by a Hapke-style shadow-hiding opposition surge
+$1+B_0/(1+\tan(g/2)/h)$~\cite{hapke2012theory}, where $i$, $e$, and $g$ denote incidence, emission,
+and phase angles. Cast shadows are ray-traced over both DEMs (so distant massifs shade the
+central valley at low Sun) and averaged across three solar-elevation samples spanning the
+$0.53^\circ$ solar disk to soften penumbrae. A weak ambient term accounts for earthshine and
+inter-reflection, and a footprint-faded bump map injects sub-grid micro-relief texture.
 
-\paragraph*{Camera}
-A rover-mounted pinhole camera ($70^\circ$ HFOV, $320\times240$, $1.35$--$1.7$\,m high) is rendered
-by column-wise height-field ray casting, accounting for lunar curvature. The renderer applies
-centre-weighted auto-exposure, a soft-shoulder tone curve, gamma, shot and read noise, and 8-bit
-quantisation. One image takes about $0.15$\,s on a CPU once the shadow maps for a Sun direction
-have been computed.
-
-\paragraph*{Protocol}
-Each scene contains a smooth random traverse with places every $6$\,m. The database is rendered at
-one Sun direction (azimuth $135^\circ$, elevation $30^\circ$). Queries are taken at jittered poses
-(up to $3$\,m offset, $\mathcal{N}(0,10^\circ)$ heading noise, random camera height). The
-\emph{same} query poses are rendered under seven Sun conditions (\cref{tab:conds}), so differences
-between conditions are paired and caused by illumination alone. The test set has three unseen
-scenes ($3\times150$ database images and $3\times1050$ queries), the validation set one scene
-($100$ places, $700$ queries), and the training set five further scenes with $240$ places $\times$
-$4$ views. Training views use Sun directions drawn from a per-scene pool of $16$ random
-directions (elevation $4^\circ$--$75^\circ$, any azimuth), which mimics an illumination-sweep
-dataset.
+\paragraph*{Camera and protocol}
+A simulated rover camera ($70^\circ$ HFOV, $320\times240$ resolution, $1.35$--$1.7$\,m mounting
+height) renders images via column-wise height-field ray casting with lunar curvature, followed by
+ground-metered auto-exposure, a soft-shoulder tone curve, gamma correction, shot and read noise, and
+8-bit quantisation ($\approx 0.15$\,s per image on a CPU once shadow maps are cached). Each scene
+follows a smooth random traverse sampled every $6$\,m. Database frames are rendered at a single Sun
+angle (azimuth $135^\circ$, elevation $30^\circ$). Query poses add jitter of up to $3$\,m in
+position, $\mathcal{N}(0,10^\circ)$ in heading, and random camera height, and are rendered at those
+\emph{exact same poses} across seven illumination conditions (\cref{tab:conds}). Any performance
+difference across C0--C6 is therefore paired and caused solely by lighting. The benchmark comprises
+three unseen test scenes ($3\times150$ database views, $3\times1050$ queries; random-chance R@1 is
+$2.2\%$), one validation scene ($100$ places, $700$ queries), and five training scenes ($240$ places
+$\times$ $4$ views each), where training illumination is drawn from a per-scene pool of $16$ random
+Sun directions (elevations $4^\circ$--$75^\circ$, full $360^\circ$ azimuth).
 
 \begin{table}[t]
 \centering
-\caption{Query illumination conditions (Sun azimuth/elevation in degrees; database: $135/30$).}
+\caption{Query illumination conditions on LunarSim-VPR (Sun azimuth/elevation in degrees; database fixed at $135/30$).}
 \label{tab:conds}
 \scriptsize
 \setlength{\tabcolsep}{3pt}

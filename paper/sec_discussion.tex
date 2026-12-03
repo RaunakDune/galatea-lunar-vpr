@@ -1,33 +1,39 @@
 % ======================================================================
 \section{Discussion}\label{sec:discussion}
 % ======================================================================
-On LunarSim-VPR, lunar training ($+\gainZsMean$ points over zero-shot) and cluster-based aggregation
-($>20$ points over global pooling) are prerequisites, assumed below.
+Four findings follow from the experiments, and we note which of them hold beyond our own simulator.
 
-\paragraph*{1) Training data}
-Illumination diversity in training is worth $\fixIllDrop$ points of R@1 for the reference head with a
-frozen backbone and $\ftFixIllDrop$ with a fine-tuned one, more than fine-tuning adds to the same head.
+First, \emph{training illumination diversity matters more than head design}. Assuming cluster-based
+pooling (which beats GeM by over $20$ points), dropping Sun variation from the training scenes costs
+$\fixIllDrop$ points with a frozen backbone and $\ftFixIllDrop$ with a fine-tuned one, exceeding
+the gain from backbone adaptation itself. Within the OT family, predictions (P1)--(P3) hold:
+intra-normalisation removes cluster-mass totals, leaving all
+fixed values of $\lambda$ within $\famFrLamRange$ points, saturating at $L=1$--$3$ Sinkhorn steps, and giving training no way
+to select $\lambda$. Fixing $\lambda=0$ drops the Sinkhorn loop at zero cost. When the backbone is
+fine-tuned, the real Stage~1 gain comes from NetVLAD-style aggregation, which sums residuals of
+$\ell_2$-normalised features around $k$-means centroids with linear scoring ($\famFtNvVsNDMean$
+points over its closest OT counterpart).
 
-\paragraph*{2) Backbone adaptation}
-Fine-tuning four blocks adds $11$--$19$ points to every head in LunarSim, a gain absent on real panoramas and
-in the second simulator (\cref{sec:real,sec:lunarloc}).
+Second, \emph{backbone fine-tuning overfits to a single simulator}. Adapting four ViT blocks adds
+$11$--$19$ points on LunarSim, yet on LunarLoc those same checkpoints fall below the frozen OT head
+($\llLiFtGal$--$\llLiFtNv\%$ vs.\ $\llLiGal\%$ under the lighting change, $\llFlFtNv$--$\llFlFtGal\%$ vs.\ $\llFlGal\%$ on flipped starts) and bring no clear gain over zero-shot
+DINOv2-SALAD on Apollo panoramas. Because LunarSim's training and test scenes share the same
+$0.3$\,m terrain smoothing, micro-relief maps, tone curve, and upright $70^\circ$ camera, fine-tuned
+blocks appear to fit renderer-specific cues alongside lunar photometry. The only sign of a real-domain
+benefit is against the rendered Apollo~15 map, where fine-tuned NetVLAD clears chance, though sample counts remain modest.
 
-\paragraph*{3) Aggregation}
-Residual NetVLAD aggregation differs from its closest OT relative by $\famFrNvVsNDMean$ points on frozen
-tokens and by $\famFtNvVsNDMean$ once the backbone is trained, more than the assignment changes.
+Third, \emph{the fusion rule matters more than the matcher}. Because SuperPoint keypoints cluster
+along moving shadow edges, unguarded local re-ranking breaks nearly as many confident global
+matches as it rescues. Enforcing a margin-proportional override threshold via \eqref{eq:fusion}
+suppresses false flips across every Stage~1 head and transfers to Apollo panoramas ($+\apGainLo$ to
+$+\apGainHi$ points) and to LunarLoc, where FGW and CLIPPER fusion help in every condition but MNN
+fusion changes R@1 by $\llFlMnnGainLo$ to $\llFlMnnGainHi$ points on flipped starts. In the fused regime, partial FGW matches learned
+LightGlue and appearance-only OT, while CLIPPER+MAGSAC++ leads on LunarSim ($\clTwoRRone\%$) and
+LunarLoc lighting shifts; on real Apollo panoramas all four scorers tie within $\apScorerSpread$
+points, so the cheaper MNN+MAGSAC++ is a reasonable default.
 
-\paragraph*{4) Assignment}
-Within the OT family all values of $\lambda$ are equivalent on a frozen backbone (P1, P2), the fixed members
-stay within $\famFtLamRange$ points of each other after fine-tuning, and training cannot choose among them
-(\cref{sec:family,sec:ft}); $\lambda=0$ needs no Sinkhorn loop.
-
-\paragraph*{5) Re-ranking}
-Shadow edges dominate keypoint detections, so local evidence must grow with the global margin to
-overturn a global decision (\cref{prop:override}). Fusion is the one result that holds on real panoramas ($+\apGainLo$ to $+\apGainHi$ points). CLIPPER is the
-best fused scorer in LunarSim (with MAGSAC++) and gains most under the second simulator's lighting change. Retrieval does not yet give a metric pose: PnP on LightGlue
-matches with exact database depth is within $1$\,m and $5^\circ$ for $\poLgSucc\%$ of queries
-($\poLgSuccCzero\%$ under the database Sun, $\poLgSuccHard\%$ under the hardest conditions).
-
-\paragraph*{6) Theory}
-Predictions (P1)--(P3) held for fixed tokens with a dust-bin; the ordering of heads with trained tokens is
-empirical, and on real photographs (\cref{sec:real}) only the weakness of GeM is confirmed.
+Finally, \emph{place retrieval does not yet yield metric pose}. Running EPnP+RANSAC against exact
+renderer 3-D coordinates on the retrieved top-1 image succeeds within $1$\,m and $5^\circ$ on only
+$\poLgSucc\%$ of LunarSim queries with LightGlue ($\poLgSuccCzero\%$ at C0, $\poLgSuccHard\%$ on
+C2/C5/C6; supplement), despite retrieval R@1 exceeding $67\%$. Bridging retrieval and metric
+localisation will require features that remain repeatable when shadows reverse.

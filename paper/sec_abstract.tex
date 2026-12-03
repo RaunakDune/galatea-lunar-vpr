@@ -1,28 +1,38 @@
 \begin{abstract}
-Visual place recognition (VPR) on the Moon must cope with black shadows that move with the Sun,
-statistically self-similar crater fields and strongly non-Lambertian regolith. We ask which design
-choices of modern two-stage VPR matter under these conditions, and answer with \emph{Galatea}, a
-controlled study that casts both stages as optimal transport (OT). For aggregation, a semi-relaxed
-unbalanced OT problem defines a one-parameter family of token-to-cluster assignments with the NetVLAD
-($\lambda=0$) and SALAD ($\lambda=1$) assignments as end points. Its Sinkhorn iterations contract at
-rate $\lambda$, its dust-bin acts as a logistic gate, and after intra-normalisation the descriptor sees
-the transport plan only through per-token weights, which predicts that $\lambda$ should matter little.
-For re-ranking, a training-free partial fused Gromov--Wasserstein matcher scores the appearance and
-layout of keypoints, and a saturating fusion rule needs local evidence that grows with the global
-margin to overturn the global ranking. On LunarSim-VPR, an open benchmark that renders the same query
-poses under seven Sun conditions, the strongest terrestrial model falls from $\zsSaladCzero\%$ to
-$\zsSaladHard\%$ Recall@1 under large Sun changes. With a frozen backbone every assignment performs
-alike (about $60\%$; zero-shot: $\zsSaladRone\%$), as predicted, and the loss does not identify a
-trainable $\lambda$: it ends where it starts, and with a $100\times$ learning rate drifts without
-converging, at unchanged accuracy. Fine-tuning adds $11$--$19$ points; the assignment then changes
-Recall@1 by at most about three points, and residual NetVLAD aggregation is best ($\ftNvRone\%$).
-Fusion adds $\msnvMnnRGain$--$\msMnnRGain$ points for every stage-1 model and matcher tested, and the
-full system reaches $\msnvFgwRone\%$. Illumination-diverse training is worth
-$\fixIllDrop$--$\ftFixIllDrop$ points, more than fine-tuning. In simulation we therefore recommend a fixed
-assignment, residual aggregation, illumination-diverse training and fusion with a cheap matcher. On real
-Apollo photographs the gains of lunar training largely disappear: no lunar-trained head is clearly better than the
-zero-shot model, and against a map rendered with DESPINA only fine-tuned heads exceed chance. Fusion
-carries over: it adds $\apGainLo$--$\apGainHi$ points to every head on real panoramas.
+Visual place recognition (VPR) on the Moon breaks the assumptions built into terrestrial
+localisation pipelines: hard, moving shadows erase local appearance, impact craters make terrain
+statistically self-similar across scales, and non-Lambertian regolith defeats brightness constancy.
+We do not propose a new head. We ask which architectural choices in modern two-stage VPR
+govern performance on lunar terrain. We answer this through \emph{Galatea},
+a controlled study that casts both retrieval stages as optimal transport (OT) problems.
+For Stage~1 token aggregation, a semi-relaxed unbalanced OT formulation defines a one-parameter
+assignment family $\lambda\in[0,1]$ whose endpoints recover NetVLAD-style softmax assignment
+($\lambda=0$) and the balanced Sinkhorn assignment of SALAD ($\lambda=1$). We prove that the
+resulting Sinkhorn updates contract linearly at rate $\lambda$, show that the dust-bin acts as a
+soft gate on cluster affinity, and observe that per-cluster intra-normalisation hides cluster-mass
+differences from the descriptor, leaving only per-token weights; this predicts that $\lambda$
+itself should matter little. For Stage~2 re-ranking, we formulate a training-free partial
+fused Gromov--Wasserstein (FGW) matcher over keypoint appearance and relative layout, paired with
+a saturating score-fusion rule whose override threshold scales linearly with the global margin.
+Evaluated on LunarSim-VPR, our open benchmark rendering identical query poses across seven solar
+angles, the strongest terrestrial model (DINOv2-SALAD) drops from $\zsSaladCzero\%$ to
+$\zsSaladHard\%$ Recall@1 under severe illumination shifts. Training an aggregation head on frozen
+backbone tokens lifts Recall@1 to roughly $60\%$ across every value of $\lambda$, confirming our
+theoretical prediction; moreover, a trainable $\lambda$ fails to converge to any preferred value
+even with a $100\times$ learning rate. Jointly fine-tuning the last four ViT blocks adds
+$11$--$19$ points in simulation, leaving fixed $\lambda$ values within $\famFtLamRange$ points of
+each other while NetVLAD-style residual aggregation reaches $\ftNvRone\%$. Across multi-seed Stage~1
+models and 2-D local scorers, saturating fusion contributes $\msnvMnnRGain$--$\msMnnRGain$ points
+in 3-seed Stage~1 evaluations ($\rrTwoDFusLo$--$\rrTwoDFusHi$ points across all 2-D scorers on the
+frozen reference head, reaching $\msnvFgwRone\%$ overall), outweighing the choice of local matcher,
+while illumination-diverse
+training data matters most of all ($\fixIllDrop$--$\ftFixIllDrop$ points). On real Apollo surface
+panoramas, however, the in-domain gains from illumination-diverse fine-tuning largely disappear (no
+illumination-diverse lunar-trained head clearly beats zero-shot DINOv2-SALAD), and against a
+DESPINA-rendered Apollo~15 map only fine-tuned NetVLAD
+reliably clears the $\rrChance\%$ chance baseline ($\rrFtNvD\%$). By contrast, global--local fusion
+transfers to real Apollo panoramas, adding $\apGainLo$--$\apGainHi$ points to every head
+and matcher tested.
 \end{abstract}
 
 \begin{IEEEkeywords}
