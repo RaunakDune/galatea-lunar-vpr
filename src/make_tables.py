@@ -254,7 +254,7 @@ if os.path.exists(VALF) and os.path.exists(TESTF):
         L.append(f'{lab} & {loc["R@1"]:.1f} & {loc["R@5"]:.1f} & {bf} & {fus["R@5"]:.1f} \\\\')
     L += ['\\bottomrule', '\\end{tabular}', '\\end{table}']
     open(f'{P}/tab_rerank.tex', 'w').write('\n'.join(L))
-    for key, nm in [('fgw', 'rrFgw'), ('lg', 'rrLg'), ('uot', 'rrUot'), ('mnn', 'rrMnn'), ('lg_ransac', 'rrLgR'), ('fgw_ransac', 'rrFgwR')]:
+    for key, nm in [('fgw', 'rrFgw'), ('lg', 'rrLg'), ('uot', 'rrUot'), ('mnn', 'rrMnn'), ('mnn_ransac', 'rrMnnR'), ('lg_ransac', 'rrLgR'), ('fgw_ransac', 'rrFgwR')]:
         loc, fus, b, k = rr[key]
         M(nm + 'Rone', fus['R@1']); M(nm + 'Rfive', fus['R@5']); M(nm + 'LocRone', loc['R@1'])
         M(nm + 'Beta', b, '{:g}'); M(nm + 'Kappa', k, '{:g}')

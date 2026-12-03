@@ -3,7 +3,7 @@
   --stage seg    FastSAM (FastSAM-x, Ultralytics) on every frame, with the crop of apollo_eval.py (one
                  GPU). Masks are filtered as in LunarLoc, with the size limits in pixels because the
                  frames have no depth: no contact with a 5% border margin, centroid in the lower two thirds
-                 of the frame, area 0.05-5% of the frame, eigenvalue ratio of the mask's 2-D covariance
+                 of the frame, area 0.05-5% of the frame, principal-axis ratio (sqrt of eigenvalue ratio) of the mask's 2-D covariance
                  <= 3 and compactness 4 pi A / P^2 >= 0.5.          -> <out_dir>/apollo_boulders.pt
   --stage score  CLIPPER on the boulder centroids (image plane, 320 x 240 coordinates, all-to-all
                  associations) for every pair scored by apollo_rerank.py; key boulder<eps>.

@@ -274,6 +274,9 @@ def render(T, x0, y0, yaw_deg, az_deg, el_deg, W=320, Hh=240, hfov_deg=70.0, cam
     if inn.any():
         gx[inn] = T._sample(T.gxn, Px[inn], Py[inn], T.near_origin, T.res_n)
         gy[inn] = T._sample(T.gyn, Px[inn], Py[inn], T.near_origin, T.res_n)
+        # NOTE (v1 benchmark bug): T.An already inherits the 0.12 albedo factor from T.Ar (line 146),
+        # so `* 0.12` here makes the local DEM 8.33x darker than the regional DEM. Retained for exact
+        # reproduction of the shipped v1 LunarSim-VPR PNGs; remove `* 0.12` for v2 renders.
         alb[inn] = T._sample(T.An, Px[inn], Py[inn], T.near_origin, T.res_n) * 0.12
         shad[inn] = T._sample(shn, Px[inn], Py[inn], T.near_origin, T.res_n)
     # pixel footprint (m) and micro-relief bump mapping

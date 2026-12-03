@@ -95,5 +95,6 @@ evaluation with real query photographs.
 - Multiple scattering is approximated by a constant ambient term.
 - There is no rover self-shadowing, dust or lens flare.
 - The sky is near-black.
+- **v1 albedo scaling bug (`src/lunarsim.py`, line 277):** `self.An` already inherits the `0.12` lunar albedo factor from `self.Ar`, and `render()` multiplies `alb[inn]` by `0.12` a second time. Because auto-exposure meters on the foreground (`inn`), the distant regional DEM (`~inn`) renders ~8.3× brighter in linear radiance, making distant horizon massifs artificially bright. Left unchanged here so v1 benchmark images reproduce deterministically.
 
 Treat LunarSim as a controlled test bed, not a substitute for real lunar imagery.
