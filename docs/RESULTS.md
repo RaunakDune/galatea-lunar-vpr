@@ -163,3 +163,38 @@ random 11.1%. Means over three seeds (one for DINOv2-SALAD); 95% intervals resam
 
 DESPINA minus shaded, fine-tuned NetVLAD: +7.7 [-0.8, +14.6].
 
+## Follow-up controlled ablations (`results/audit_followup/`, `src/make_tables_followup.py`)
+
+### NetVLAD four-way confound factorial (fine-tuned, `bb_lr=1e-4`, LunarSim test)
+
+| Variant | ℓ₂(hᵢ) | Linear | Residual | k-means | Seeds | R@1 | Δ vs. OT (95% CI) |
+|---|---|---|---|---|---:|---:|---|
+| OT, λ=0, no dust-bin | – | – | – | – | 3 | 71.9 ± 1.4 | – |
+| + ℓ₂-norm hᵢ | ✓ | – | – | – | 3 | 72.2 ± 0.6 | +0.2 [−1.0, +1.4] |
+| + ℓ₂-norm + residual (rand) | ✓ | – | ✓ | – | 1 | 56.5 | −15.4 [−17.8, −13.1] |
+| + ℓ₂-norm + residual (k-means) | ✓ | – | ✓ | ✓ | 3 | 63.5 ± 0.4 | −8.4 [−10.0, −7.0] |
+| + ℓ₂-norm + linear scorer (rand) | ✓ | ✓ | – | – | 1 | 59.6 | −12.3 [−14.4, −10.2] |
+| + ℓ₂-norm + linear scorer (k-means) | ✓ | ✓ | – | ✓ | 3 | 63.1 ± 0.5 | −8.8 [−10.3, −7.4] |
+| NetVLAD without k-means init | ✓ | ✓ | ✓ | – | 1 | 57.1 | −14.9 [−17.2, −12.5] |
+| Full bridge reproduction (seed 0) | ✓ | ✓ | ✓ | ✓ | 1 | **77.7** | +5.7 [+3.8, +7.6] |
+| NetVLAD (full) | ✓ | ✓ | ✓ | ✓ | 3 | **76.4 ± 0.7** | +4.5 [+3.1, +5.8] |
+
+### Albedo-fixed LunarSim v2 transfer check (seed 0, no augmentation)
+
+Removing the duplicate `* 0.12` local-DEM albedo factor removes horizon saturation (`8.4%` → `0.0%` pixels ≥ 240 on `t1001`) and lifts zero-shot DINOv2-SALAD from `35.8%` to `39.8%` on LunarSim.
+
+| Model | LunarSim v1 | LunarSim v2 | LunarLoc Light. | LunarLoc Flipped | Apollo Main | Apollo No-LM | A15 DESPINA | A15 Shaded |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| DINOv2-SALAD (zero-shot) | 35.8 | 39.8 | 52.4 | 40.7 | 34.5 | 29.7 | 11.1 | 15.3 |
+| Fine-tuned OT (λ≈0.5, v1) | 72.7 | 67.2 | 49.0 | 38.0 | 39.1 | 35.0 | 20.7 | 17.2 |
+| Fine-tuned NetVLAD (v1) | 77.4 | 71.4 | 47.1 | 32.6 | 36.4 | 32.5 | 21.1 | 13.0 |
+| Fine-tuned OT (λ=0, v2) | 70.2 | 74.1 | **58.2** | 29.4 | 34.5 | **34.9** | 11.1 | 12.6 |
+| Fine-tuned NetVLAD (v2) | 72.1 | **78.2** | 47.4 | 21.7 | 33.6 | 30.0 | 11.1 | 11.9 |
+
+### Stage-2 re-ranking on recommended frozen heads (3 seeds) and 3-seed E6
+
+- **Frozen NetVLAD (`57.8 ± 0.7%`):** +FGW **`66.1 ± 0.7%`** (`+8.3 [+6.7, +10.0]`), +MNN+MAGSAC++ `65.1 ± 0.6%`, +LightGlue (s0) `63.6%`.
+- **Frozen OT, λ=0 (`60.1 ± 0.9%`):** +FGW **`66.9 ± 0.5%`** (`+6.7 [+5.4, +8.1]`), +MNN+MAGSAC++ `66.2 ± 0.7%`, +LightGlue (s0) `63.9%`.
+- **Single-illumination training (3-seed GPU):** frozen OT `47.5 ± 0.6%` (`-12.0`), frozen SALAD `48.1 ± 1.1%` (`-11.5`), fine-tuned OT `49.8 ± 2.1%` (`-21.6`).
+
+

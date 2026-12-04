@@ -11,7 +11,10 @@ matches training light (C0: $\fixIllCzero\%$ vs.\ $\galSzeroCzero\%$), but on th
 shifts it falls from $\galSzeroHard\%$ to $\fixIllHardVal\%$. Joint backbone fine-tuning amplifies
 this overfitting: trained on a single Sun, the fine-tuned reference head drops by $\ftFixIllDrop$
 points to $\ftFixIllRone\%$ (hard conditions: $\ftFixIllHard\%$), below the frozen head trained
-under diverse light.
+under diverse light. Completing all three GPU seeds confirms these drops: single-illumination
+training averages $\fixGalThreeRone\pm\fixGalThreeRonesd\%$ for the frozen OT head ($\fixGalThreeDrop$
+vs.\ diverse-Sun GPU), $\fixSalThreeRone\pm\fixSalThreeRonesd\%$ for frozen SALAD ($\fixSalThreeDrop$),
+and $\fixFtGalThreeRone\pm\fixFtGalThreeRonesd\%$ for the fine-tuned OT head ($\fixFtGalThreeDrop$).
 
 \paragraph*{Sinkhorn steps, clusters, and runtime}
 In line with prediction (P3) and \cref{prop:contraction}, varying Sinkhorn depth from $L=1$
