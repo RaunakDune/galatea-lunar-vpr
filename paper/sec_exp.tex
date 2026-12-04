@@ -65,7 +65,12 @@ pattern repeated across every scorer and Stage~1 head.
 Across all three Stage~1 seeds (re-tuning $\beta,\kappa$ on validation per seed), FGW fusion adds
 $\msFgwGain\pm\msFgwGainsd$ points to the frozen reference head (MNN+MAGSAC++:
 $\msMnnRGain\pm\msMnnRGainsd$), $\ftFgwGain\pm\ftFgwGainsd$ to the fine-tuned reference head, and
-$\msnvFgwGain\pm\msnvFgwGainsd$ to fine-tuned NetVLAD. As Stage~1 strengthens, Stage~2 gains narrow
+$\msnvFgwGain\pm\msnvFgwGainsd$ to fine-tuned NetVLAD. The same pattern holds on the recommended
+frozen Stage~1 heads (supplement): FGW lifts frozen NetVLAD from $\rrNvBase\%$ to $\rrNvFgw\%$
+($\rrNvFgwD$ points, CI $[\rrNvFgwLo,\rrNvFgwHi]$; MNN+MAGSAC++ $\rrNvMnnR\%$) and frozen
+$\lambda=0$ from $\rrLamBase\%$ to $\rrLamFgw\%$ ($\rrLamFgwD$, CI $[\rrLamFgwLo,\rrLamFgwHi]$;
+MNN+MAGSAC++ $\rrLamMnnR\%$), both ahead of LightGlue ($\rrNvLgSzero\%$ and $\rrLamLgSzero\%$ on
+seed~0). As Stage~1 strengthens, Stage~2 gains narrow
 but remain positive; the combined fine-tuned NetVLAD + FGW system reaches
 $\msnvFgwRone\pm\msnvFgwRonesd\%$ R@1 ($\msnvFgwHard\%$ on C2/C5/C6; \cref{fig:percond}), more than
 doubling zero-shot DINOv2-SALAD ($\zsSaladRone\%$).

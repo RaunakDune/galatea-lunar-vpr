@@ -13,7 +13,7 @@ import os, json, glob, time, argparse, numpy as np, torch, torch.nn.functional a
 from PIL import Image
 import nets
 from aggregators import GeMHead, NetVLADHead, OTHead
-from common import ROOT, load_eval, recall_from_sim, summarize
+from common import ROOT, load_meta, recall_from_sim, summarize
 
 p = argparse.ArgumentParser()
 p.add_argument('--name', required=True)
@@ -187,7 +187,7 @@ def describe_dir(d, names, bs=64):
 
 res_all = {}
 for split in args.eval_split.split(','):
-    T = load_eval(split)
+    T = load_meta(split)
     hits, conds, descs = [], [], {}
     for Tt in T:
         names = [m['file'] for m in Tt['meta']['db']] + [m['file'] for m in Tt['meta']['q']]

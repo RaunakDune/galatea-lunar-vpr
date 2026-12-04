@@ -1,10 +1,18 @@
 \subsection{Limitations}\label{sec:limits}
 All controlled ablations outside \cref{sec:real} use synthetic imagery. While LunarSim captures
 coarse crater statistics, horizon ridges, and regolith photometry, it omits sub-$0.3$\,m rocks
-(\cref{fig:apollo}), rover tracks, lens flare, and distinct geological units, and contains an albedo
-scaling bug in the v1 renderer that multiplies the local DEM's albedo by $0.12$ twice (causing distant
-regional massifs to appear artificially bright under ground-metered auto-exposure, likely contributing
-to simulator overfitting in fine-tuned backbones); absolute recall
+(\cref{fig:apollo}), rover tracks, lens flare, and distinct geological units, and contains an albedo scaling bug in the v1 renderer that multiplies the local DEM's albedo by
+$0.12$ twice (causing distant regional massifs to saturate under ground-metered auto-exposure:
+$\vTwoHorSatVone\%$ vs.\ $\vTwoHorSatVtwo\%$ horizon pixels $\ge 240$). Re-rendering LunarSim with
+the bug fixed (supplement) raises zero-shot DINOv2-SALAD by $\vTwoZsSimGain$ points
+($\vTwoZsSimOne\%$ to $\vTwoZsSimTwo\%$), leaves the fine-tuned in-domain head ranking unchanged
+(NetVLAD $\vTwoNvSimTwo\%$ vs.\ $\lambda=0$ $\vTwoLamSimTwo\%$), and lifts fine-tuned $\lambda=0$
+on LunarLoc lighting change ($\vTwoLamLLLight\%$ vs.\ $\vTwoZsLLLight\%$ zero-shot) and non-LM
+Apollo panoramas ($\vTwoLamApNoLM\%$, $\vTwoLamApNoLMd$ $[\vTwoLamApNoLMlo,\vTwoLamApNoLMhi]$),
+whereas fine-tuned NetVLAD still trails out of distribution ($\vTwoNvLLLight\%$ LunarLoc lighting,
+$\vTwoNvApNoLM\%$ non-LM Apollo) and both v2 models remain at chance on Apollo~15 real-to-rendered
+($\vTwoLamRtwoRDesp\%$); simulator specialisation is thus structural rather than solely an artifact
+of the v1 albedo bug. Absolute recall
 should be read as relative rather than predictive of flight performance. Our Apollo benchmarks are
 likewise small and scored at station granularity, with 15 of 19 panorama stations pairing same-EVA
 views taken within $39$\,min rather than across large solar shifts. On LunarSim, hyperparameter

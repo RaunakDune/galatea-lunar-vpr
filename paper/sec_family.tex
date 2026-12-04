@@ -59,10 +59,17 @@ means, omitting seed-to-seed variance of roughly $0.8$--$1.4$ points).
 The largest Stage~1 difference lies outside the OT assignment parameter. Once the backbone is
 fine-tuned, NetVLAD climbs to $\ftNvRone\pm\ftNvRonesd\%$, beating its closest OT counterpart
 ($\lambda=0$ without a dust-bin) by $\famFtNvVsNDMean$ points (CI $[\famFtNvVsNDLo,\famFtNvVsNDHi]$).
-Because both heads use the exact same row-wise softmax assignment and omit the dust-bin, the margin
-stems from the remaining bundled differences in NetVLAD's design: it $\ell_2$-normalises the
-reduced features $\mathbf{h}_i$, sums residuals relative to $k$-means-initialised centroids, and
-scores clusters linearly over $\mathbf{h}_i$, whereas the OT heads sum unnormalised features and
-score raw tokens via a randomly initialised MLP. On frozen tokens that same bundle slightly
-favours the OT head ($\famFrNvVsNDMean$ points for NetVLAD); once tokens can adapt, NetVLAD-style
-residual aggregation is clearly ahead.
+Because both heads use the exact same row-wise softmax assignment and omit the dust-bin, four
+bundled design choices separate them: $\ell_2$-normalising the reduced features $\mathbf{h}_i$,
+replacing the two-layer token MLP scorer with a linear scorer on $\mathbf{h}_i$, subtracting
+cluster centroids (residuals), and initialising centroids and scorer weights via $k$-means. A
+controlled factorial ablation in the supplement shows that this gain is a non-additive three-way
+coupling: $\ell_2$-normalising $\mathbf{h}_i$ alone leaves accuracy unchanged ($\nvAblNormhRone\pm\nvAblNormhRonesd\%$,
+$\nvAblNormhVsNdMean$ vs.\ OT), whereas removing any single member of the (linear scorer, residual,
+$k$-means) triple drops R@1 sharply---to $\nvAblResKmRone\pm\nvAblResKmRonesd\%$ without the linear
+scorer, $\nvAblLinKmRone\pm\nvAblLinKmRonesd\%$ without residual subtraction, and $\nvAblNoKmRone\%$
+without $k$-means initialisation---while restoring all four reproduces NetVLAD ($\nvAblFullReproRone\%$
+on seed~0, matching $\nvAblNvSzero\%$). Residual subtraction helps only when $k$-means-initialised
+Voronoi assignment and centroids start co-aligned; on frozen tokens that same bundle slightly
+favours the OT head ($\famFrNvVsNDMean$ points for NetVLAD), whereas once tokens can adapt,
+co-aligned residual aggregation is clearly ahead in simulation.
