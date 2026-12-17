@@ -43,13 +43,12 @@ inter-reflection, and a footprint-faded bump map injects sub-grid micro-relief t
 \paragraph*{Camera and protocol}
 A simulated rover camera ($70^\circ$ HFOV, $320\times240$ resolution, $1.35$--$1.7$\,m mounting
 height) renders images via column-wise height-field ray casting with lunar curvature, followed by
-ground-metered auto-exposure, a soft-shoulder tone curve, gamma correction, shot and read noise, and
+ground-metered auto-exposure, a soft-shoulder tone curve, gamma correction, signal-dependent and additive Gaussian noise, and
 8-bit quantisation ($\approx 0.15$\,s per image on a CPU once shadow maps are cached). Each scene
 follows a smooth random traverse sampled every $6$\,m. Database frames are rendered at a single Sun
 angle (azimuth $135^\circ$, elevation $30^\circ$). Query poses add jitter of up to $3$\,m in
 position, $\mathcal{N}(0,10^\circ)$ in heading, and random camera height, and are rendered at those
-\emph{exact same poses} across seven illumination conditions (\cref{tab:conds}). Any performance
-difference across C0--C6 is therefore paired and caused solely by lighting. The benchmark comprises
+\emph{exact same poses} across seven illumination conditions (\cref{tab:conds}). The contrasts are paired by pose. The renderer also resamples camera noise and adapts exposure. Each test scene is searched separately. The benchmark comprises
 three unseen test scenes ($3\times150$ database views, $3\times1050$ queries; random-chance R@1 is
 $2.2\%$), one validation scene ($100$ places, $700$ queries), and five training scenes ($240$ places
 $\times$ $4$ views each), where training illumination is drawn from a per-scene pool of $16$ random

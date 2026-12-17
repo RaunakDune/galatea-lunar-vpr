@@ -18,10 +18,7 @@ into the definition of $g_j$ gives
 $g_j(1+\tau/\varepsilon)=\tau[\log b_j-\mathrm{LSE}_i((\bar S_{ij}+f_i)/\varepsilon)]$, which is
 \eqref{eq:g} with $\lambda=\tau/(\tau+\varepsilon)$. The row constraint
 $\sum_j P_{ij}=a_i$ is \eqref{eq:f}.
-(i) Let $\Psi$ be the composed map of \cref{prop:contraction}, which is $\lambda$-Lipschitz. At the
-fixed point, $\|\mathbf{g}^\star\|_\infty\le\|\Psi(\mathbf{g}^\star)-\Psi(\mathbf{0})\|_\infty+\|\Psi(\mathbf{0})\|_\infty
-\le\lambda\|\mathbf{g}^\star\|_\infty+\|\Psi(\mathbf{0})\|_\infty$, and $\|\Psi(\mathbf{0})\|_\infty=O(\lambda)$ by
-\eqref{eq:g}. Hence $\|\mathbf{g}^\star\|_\infty\le\|\Psi(\mathbf{0})\|_\infty/(1-\lambda)=O(\lambda)$, so
+(i) Let $\Psi$ be the composed map of \cref{prop:contraction}, which is $\lambda$-Lipschitz. Write $D=\|\mathbf{g}^\star\|_\infty$. By the triangle inequality $D\le\lambda D+\|\Psi(\mathbf{0})\|_\infty$, with $\|\Psi(\mathbf{0})\|_\infty=O(\lambda)$ by \eqref{eq:g}. Hence $\|\mathbf{g}^\star\|_\infty\le\|\Psi(\mathbf{0})\|_\infty/(1-\lambda)=O(\lambda)$, so
 $\mathbf{g}^\star\to\mathbf{0}$ as $\lambda\to0$. Substituting $\mathbf{g}=\mathbf{0}$ into \eqref{eq:f} gives
 $P_{ij}=a_i e^{\bar S_{ij}/\varepsilon}/\sum_k e^{\bar S_{ik}/\varepsilon}$. At $\tau=0$ this holds
 exactly, because the problem decouples over rows into independent entropy-regularised linear
@@ -61,7 +58,7 @@ For $\lambda=0$, $\mathbf{g}=\mathbf{0}$ and $a_i=1$.\hfill$\square$
 \paragraph*{Proof of \cref{prop:override}}
 $s(q,r)>s(q,r')$ is equivalent to $\beta\Delta>\delta$, which is (i). Since $0\le\phi\le\phi_{\max}$,
 $\beta\Delta\le\beta\phi_{\max}$, which gives (ii). Since $\phi$ is increasing,
-$s_\ell(q,r)\le s_\ell(q,r')$ implies $\Delta\le0\le\delta$, which gives (iii).\hfill$\square$
+$s_\ell(q,r)\le s_\ell(q,r')$ implies $\Delta\le0\le\delta$, which gives (iii). At $\beta=0$ the ordering is global.\hfill$\square$
 
 \paragraph*{Proof of \cref{prop:inv}}
 For a similarity transform $\mathbf{u}\mapsto c\mathbf{R}\mathbf{u}+\mathbf{t}$, all pairwise distances
@@ -71,5 +68,4 @@ for \eqref{eq:fgw}. The solver uses the positions only through $\mathbf{C}^{q}$ 
 \eqref{eq:gwgrad}, and its initial plan depends on $\mathbf{M}$ alone, so every iterate, the
 mutual-arg-max correspondences and their number are unchanged as well. A permutation of keypoints
 permutes rows and columns of $\mathbf{M}$, $\mathbf{C}$, $\mathbf{G}^{(\nu)}$ and $\mathbf{T}$
-consistently; Sinkhorn scaling commutes with such permutations, so every iterate and the
-correspondences are permuted accordingly and their number is unchanged.\hfill$\square$
+consistently; Sinkhorn scaling commutes with such permutations, so every plan is permuted accordingly. Unique maxima preserve the matches. First-index tie breaking in code can violate the discrete claim, and adding $10^{-9}$ to the mean distance makes scale invariance numerical rather than exact.\hfill$\square$

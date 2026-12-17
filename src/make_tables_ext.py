@@ -74,7 +74,7 @@ for f, lab in FAMS:
              f'{l["fused"]["mnn_ransac"]["R1"][0]:.1f} & {l["fused"]["fgw"]["R1"][0]:.1f} & {l["fused"]["clipper16"]["R1"][0]:.1f} & '
              f'{fl["R1"][0]:.1f} & {fl["fused"]["clipper16"]["R1"][0]:.1f} \\\\')
 T += [r'\bottomrule', r'\end{tabular}', r'\end{table*}', '']
-T += [r'\begin{table}[t]', r'\centering', r'\footnotesize', r'\setlength{\tabcolsep}{3pt}',
+T += [r'\begin{table}[t]', r'\centering', r'\footnotesize', r'\setlength{\tabcolsep}{1.4pt}',
       r'\caption{Boulders as local evidence: R@1 (\%) before and after fusion. LunarLoc v1 repeat traverses ('
       + str(B1['n_valid']) + r' queries): LunarLoc\textquotesingle s own 3-D boulder detections matched with CLIPPER, tolerance '
       r'and $(\beta,\kappa)$ tuned leave one pair out; keypoints (MNN+MAGSAC++) for comparison. Apollo panoramas: FastSAM '
@@ -87,7 +87,7 @@ for f, lab in FAMS:
     T.append(f'{lab} & {b["R1"][0]:.1f} & {b["fused"]["mnn_ransac"]["R1"][0]:.1f} & {b["fused"]["boulder_lopo"]["R1"][0]:.1f} & '
              f'{a["global_R1"][0]:.1f} & {a["scorers"]["boulder16"]["fused_lomo_R1"][0]:.1f} \\\\')
 T += [r'\bottomrule', r'\end{tabular}', r'\end{table}', '']
-T += [r'\begin{table}[t]', r'\centering', r'\footnotesize', r'\setlength{\tabcolsep}{3pt}',
+T += [r'\begin{table}[t]', r'\centering', r'\footnotesize', r'\setlength{\tabcolsep}{1.4pt}',
       r'\caption{Metric pose after retrieval on the LunarSim test scenes (' + str(po['n']) + r' queries): PnP with RANSAC on '
       r'matches to the database image\textquotesingle s exact 3-D points. Success: within ' + f'{po["thresholds"][0]:g}' + r'\,m and '
       + f'{po["thresholds"][1]:g}' + r'$^\circ$ (\%). Top-1: image ranked first after MNN+MAGSAC++ fusion (R@1 '

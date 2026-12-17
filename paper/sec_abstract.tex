@@ -1,38 +1,5 @@
 \begin{abstract}
-Visual place recognition (VPR) on the Moon breaks the assumptions built into terrestrial
-localisation pipelines: hard, moving shadows erase local appearance, impact craters make terrain
-statistically self-similar across scales, and non-Lambertian regolith defeats brightness constancy.
-We do not propose a new head. We ask which architectural choices in modern two-stage VPR
-govern performance on lunar terrain. We answer this through \emph{Galatea},
-a controlled study that casts both retrieval stages as optimal transport (OT) problems.
-For Stage~1 token aggregation, a semi-relaxed unbalanced OT formulation defines a one-parameter
-assignment family $\lambda\in[0,1]$ whose endpoints recover NetVLAD-style softmax assignment
-($\lambda=0$) and the balanced Sinkhorn assignment of SALAD ($\lambda=1$). We prove that the
-resulting Sinkhorn updates contract linearly at rate $\lambda$, show that the dust-bin acts as a
-soft gate on cluster affinity, and observe that per-cluster intra-normalisation hides cluster-mass
-differences from the descriptor, leaving only per-token weights; this predicts that $\lambda$
-itself should matter little. For Stage~2 re-ranking, we formulate a training-free partial
-fused Gromov--Wasserstein (FGW) matcher over keypoint appearance and relative layout, paired with
-a saturating score-fusion rule whose override threshold scales linearly with the global margin.
-Evaluated on LunarSim-VPR, our open benchmark rendering identical query poses across seven solar
-angles, the strongest terrestrial model (DINOv2-SALAD) drops from $\zsSaladCzero\%$ to
-$\zsSaladHard\%$ Recall@1 under severe illumination shifts. Training an aggregation head on frozen
-backbone tokens lifts Recall@1 to roughly $60\%$ across every value of $\lambda$, confirming our
-theoretical prediction; moreover, a trainable $\lambda$ fails to converge to any preferred value
-even with a $100\times$ learning rate. Jointly fine-tuning the last four ViT blocks adds
-$11$--$19$ points in simulation, leaving fixed $\lambda$ values within $\famFtLamRange$ points of
-each other while NetVLAD-style residual aggregation reaches $\ftNvRone\%$. Across multi-seed Stage~1
-models and 2-D local scorers, saturating fusion contributes $\msnvMnnRGain$--$\msMnnRGain$ points
-in 3-seed Stage~1 evaluations ($\rrTwoDFusLo$--$\rrTwoDFusHi$ points across all 2-D scorers on the
-frozen reference head, reaching $\msnvFgwRone\%$ overall), outweighing the choice of local matcher,
-while illumination-diverse
-training data matters most of all ($\fixIllDrop$--$\ftFixIllDrop$ points). On real Apollo surface
-panoramas, however, the in-domain gains from illumination-diverse fine-tuning largely disappear (no
-illumination-diverse lunar-trained head clearly beats zero-shot DINOv2-SALAD), and against a
-DESPINA-rendered Apollo~15 map only fine-tuned NetVLAD
-reliably clears the $\rrChance\%$ chance baseline ($\rrFtNvD\%$). By contrast, global--local fusion
-transfers to real Apollo panoramas, adding $\apGainLo$--$\apGainHi$ points to every head
-and matcher tested.
+Moving shadows complicate visual place recognition on the Moon. We compare aggregation and re-ranking on LunarSim-VPR, which pairs query poses under seven solar conditions. A semi-relaxed transport formulation connects softmax and balanced assignments. Intra-normalisation removes column scale. In a frozen-head intervention, changing the relaxation parameter still changes over a third of top-ranked images, even though separately trained heads achieve similar mean recall. Fine-tuned NetVLAD reaches $\ftNvRone\%$ Recall@1 and global--local fusion with a partial fused Gromov--Wasserstein heuristic reaches $\msnvFgwRone\%$. Tuned linear fusion is competitive. On real Apollo panoramas the gains from illumination-diverse fine-tuning largely disappear, while fusion adds $\apGainLo$--$\apGainHi$ points across tested combinations. Against a DESPINA-rendered Apollo~15 map, fine-tuned NetVLAD reaches $\rrFtNvD\%$ station recall. The nine-station map confounds location with observation lighting.
 \end{abstract}
 
 \begin{IEEEkeywords}

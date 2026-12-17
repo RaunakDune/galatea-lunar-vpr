@@ -107,7 +107,7 @@ L = ['\\begin{table*}[t]', '\\centering',
 for i, (kind, lab, dim, d, _) in enumerate(rows):
     if i in (3, 8):
         L.append('\\midrule')
-    grp = {0: '\\multirow{3}{*}{\\rotatebox{90}{\\scriptsize zero-shot}}',
+    grp = {0: '\\multirow{3}{*}{\\rotatebox{90}{\\tiny zero-shot}}',
            3: '\\multirow{5}{*}{\\rotatebox{90}{\\scriptsize frozen}}',
            8: '\\multirow{5}{*}{\\rotatebox{90}{\\scriptsize fine-tuned}}'}.get(i, '')
     cells = [cell(*d[k], bold=abs(d[k][0] - best[k]) < 0.05) for k in ['R@1', 'R@5', 'R@10']]

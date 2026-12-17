@@ -1,6 +1,12 @@
 \documentclass[letterpaper,journal]{IEEEtran}
+\usepackage{iftex}
+\ifXeTeX
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\fi
 \usepackage{amsmath,amssymb,amsfonts,amsthm,graphicx,booktabs,xcolor}
-\usepackage{xr}
+\usepackage{xr-hyper}
+\usepackage[draft]{hyperref}
 \usepackage{url}
 \newcommand{\cref}[1]{Proposition~\ref{#1}}
 \newcommand{\Cref}[1]{Algorithm~\ref{#1}}
@@ -20,8 +26,7 @@
 \maketitle
 \noindent Equation, proposition and section numbers without the prefix S refer to the main paper.
 \input{sec_appendix}
-\bibliographystyle{IEEEtran}
-\bibliography{refs}
+
 
 \section{Additional experiments}
 \paragraph*{Backbone learning rate} For joint fine-tuning (Section~\ref{sec:ft}) the backbone learning rate was
@@ -35,7 +40,7 @@ twelve blocks were used for the main results; other choices may change the ranki
 $2$-core CPU. We re-ran them with identical code on NVIDIA Tesla P40 GPUs, after re-extracting the frozen
 features on the GPU (the zero-shot baselines reproduce exactly: $\zsCosRone$, $\zsEigRone$ and $\zsSaladRone\%$ R@1), and
 added two seeds for the four main heads (Table~\ref{tab:repro}). All means agree within one standard deviation,
-and every conclusion of the paper holds. The single-seed ablations also reproduce: single-illumination
+with some variation across runs. The single-seed ablations also reproduce: single-illumination
 training gives $47.8\%$ (CPU: $\fixIllRone\%$).
 \input{tab_repro}
 
@@ -238,10 +243,9 @@ Boulders add little in either setting.
 \input{tab_ext_supp}
 
 \section{Follow-up controlled ablations}\label{sec:followup}
-\paragraph*{NetVLAD four-way confound factorial}
+\paragraph*{NetVLAD component ablations}
 Section~\ref{sec:ft} notes that fine-tuned NetVLAD ($\ftNvRone\%$) beats fine-tuned OT
-($\lambda=0$, no dust-bin; $\nvAblNdRone\%$) by $\famFtNvVsNDMean$ points while using the exact
-same row-wise softmax assignment. Four bundled choices differ between the two heads:
+($\lambda=0$, no dust-bin; $\nvAblNdRone\%$) by $\famFtNvVsNDMean$ points while using the same softmax operator on different logits. Four bundled choices differ between the two heads:
 $\ell_2$-normalising the reduced patch features $\mathbf{h}_i$, scoring clusters via a linear
 projection of $\mathbf{h}_i$ instead of a two-layer MLP on raw ViT tokens, subtracting learned
 centroids (VLAD residuals), and initialising centroids and scorer weights via $k$-means on $200$
@@ -250,34 +254,25 @@ under the identical fine-tuning protocol ($\text{bb\_lr}=10^{-4}$, $1000$ steps,
 evaluated the partial combinations (Table~\ref{tab:nvabl}). $\ell_2$-normalisation alone is
 neutral ($\nvAblNormhRone\pm\nvAblNormhRonesd\%$, $\nvAblNormhVsNdMean$ vs.\ OT). Removing any
 one element of the (linear scorer, residual, $k$-means) triple drops R@1 by $13$--$21$ points
-below NetVLAD: random-init or $k$-means-init residuals with an unaligned MLP scorer score
-$\nvAblResRone\%$ and $\nvAblResKmRone\pm\nvAblResKmRonesd\%$ (assigning patches far from
-centroid $\mathbf{c}_k$ turns $\mathbf{h}_i-\mathbf{c}_k$ into a mismatch bias); a sharp
-$k$-means linear scorer without residual subtraction scores $\nvAblLinKmRone\pm\nvAblLinKmRonesd\%$
-(intra-normalising $\sum_i a_{ki}\mathbf{h}_i$ collapses active cluster vectors onto the fixed
-centroid direction $\mathbf{c}_k$); and exact \texttt{NetVLADHead} without $k$-means
-initialisation scores $\nvAblNoKmRone\%$. Restoring all four components reproduces
-\texttt{NetVLADHead} ($\nvAblFullReproRone\%$ on seed~0 vs.\ $\nvAblNvSzero\%$).
+below NetVLAD in the tested configurations. The full bridge gives $\nvAblFullReproRone\%$ versus $\nvAblNvSzero\%$ on seed~0. The implemented initial logits are $20\langle h,c_j/\|c_j\|\rangle-10\|c_j\|$ for unit $h$. A squared-distance initialisation would instead use $20\langle h,c_j\rangle-10\|c_j\|^2$ up to a shared offset. We did not test that alternative.
 
 \paragraph*{Albedo-fixed LunarSim v2 transfer check}
 In \texttt{src/lunarsim.py}, the local DEM albedo inherits the $0.12$ baseline from the regional
-DEM and is multiplied by $0.12$ a second time during ray-cast rendering, causing distant regional
-ridges to appear $8.33\times$ brighter in linear radiance ($\vTwoHorSatVone\%$ of non-sky horizon
+DEM and is multiplied by $0.12$ a second time during ray-cast rendering, increasing the regional-to-local albedo ratio by a factor of $8.33$ ($\vTwoHorSatVone\%$ of non-sky horizon
 pixels $\ge 240$ on \texttt{t1001}). Re-rendering all nine terrains with identical seeds, poses,
 and Sun angles without the duplicate factor removes horizon saturation ($\vTwoHorSatVtwo\%$
 $\ge 240$) and raises zero-shot DINOv2-SALAD R@1 by $\vTwoZsSimGain$ points ($\vTwoZsSimOne\%$ to
 $\vTwoZsSimTwo\%$). Table~\ref{tab:v2transfer} compares seed-0 fine-tuned backbones trained on v1
 versus v2 across LunarSim v1/v2, LunarLoc v2, Apollo panoramas, and Apollo~15 real-to-rendered
 retrieval. On LunarSim v2, NetVLAD still beats OT ($\lambda=0$) by $\vTwoNvVsLamSimTwo$ points
-($\vTwoNvSimTwo\%$ vs.\ $\vTwoLamSimTwo\%$), and cross-albedo evaluation incurs a symmetric
+($\vTwoNvSimTwo\%$ vs.\ $\vTwoLamSimTwo\%$), and cross-albedo evaluation incurs an approximately
 $4$--$6$-point drop. Out of distribution, however, the head ranking inverts: v2-trained OT
 ($\lambda=0$) beats v2-trained NetVLAD on LunarLoc lighting ($\vTwoLamLLLight\%$ vs.\
 $\vTwoNvLLLight\%$, $\vTwoLamVsZsLLLight$ over zero-shot), LunarLoc flipped ($\vTwoLamLLFlip\%$
 vs.\ $\vTwoNvLLFlip\%$), and non-LM Apollo panoramas ($\vTwoLamApNoLM\%$ vs.\ $\vTwoNvApNoLM\%$,
 $\vTwoLamApNoLMd$ $[\vTwoLamApNoLMlo,\vTwoLamApNoLMhi]$ over zero-shot). Neither v2 model
 improves LunarLoc flipped or Apollo~15 real-to-rendered ($\vTwoLamRtwoRDesp\%$ DESPINA, at chance),
-confirming that simulator specialisation is structural rather than solely an artifact of the v1
-albedo bug.
+so transfer remains mixed. The OT comparison changes both training renderer and assignment.
 
 \paragraph*{Stage~2 re-ranking on frozen NetVLAD and $\lambda=0$, and three-seed E6}
 Table~\ref{tab:s2heads} verifies that the Stage~2 conclusions of Table~\ref{tab:rerank} hold on
@@ -292,4 +287,7 @@ for frozen SALAD ($\fixSalThreeDrop$), and $\fixFtGalThreeRone\pm\fixFtGalThreeR
 fine-tuned OT ($\fixFtGalThreeDrop$).
 \input{tab_followup}
 
+\input{audit_results}
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
 \end{document}

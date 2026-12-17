@@ -1,0 +1,21 @@
+global [0, 0] [81.71 80.   72.76] 2.72 67.64
+region [0.03, 0] [84.48 81.33 76.57] 4.72 62.92
+heading [0, 0.003] [84.19 80.76 75.81] 2.69 42.59
+both [0.1, 0.003] [86.38 81.71 80.76] 4.61 35.45
+shuffle [0.03, 0] [24.67 24.29 21.62] 88.16 204.64
+global 3/5/10/20 m [58.16 66.89 78.16 83.49]
+rescued/broken 0 0
+region 3/5/10/20 m [39.43 53.02 80.79 84.67]
+rescued/broken 148 65
+heading 3/5/10/20 m [59.81 68.63 80.25 86.  ]
+rescued/broken 75 9
+both 3/5/10/20 m [40.44 54.41 82.95 87.21]
+rescued/broken 251 100
+sd/bias 0 0 avg heading/both [80.16 82.63] sd [0. 0.]
+sd/bias 5 0 avg heading/both [80.18 82.72] sd [0.09 0.12]
+sd/bias 10 0 avg heading/both [80.1  82.67] sd [0.11 0.17]
+sd/bias 20 0 avg heading/both [79.97 82.43] sd [0.18 0.26]
+sd/bias 30 0 avg heading/both [79.7  82.04] sd [0.28 0.28]
+sd/bias 10 20 avg heading/both [79.98 82.52] sd [0.13 0.15]
+sd/bias 10 45 avg heading/both [79.27 81.13] sd [0.12 0.13]
+v1 v2 pose/order equality OK

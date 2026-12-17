@@ -22,15 +22,7 @@ true match:
 % ======================================================================
 \section{Two-Stage VPR as Optimal Transport}\label{sec:method}
 % ======================================================================
-\Cref{fig:arch} illustrates the two-stage pipeline used throughout our study. Stage~1 pools vision
-transformer patch tokens into a global descriptor via a \emph{semi-relaxed unbalanced}
-optimal-transport (UOT) assignment over learned clusters and a dust-bin (\cref{sec:uot}), where a
-relaxation parameter $\lambda\in[0,1]$ continuously spans NetVLAD-style and SALAD-style
-assignments. Stage~2 re-ranks the top-$K$ candidates using a training-free \emph{partial fused
-Gromov--Wasserstein} (FGW) matcher that balances keypoint appearance against pairwise geometric
-layout (\cref{sec:fgw}), combined with $s_g$ through a saturating fusion rule (\cref{sec:fusion}).
-We analyse both frozen and jointly fine-tuned backbones; while the propositions below hold in
-either regime, their practical implications diverge (\cref{sec:predictions}).
+\Cref{fig:arch} pairs a semi-relaxed assignment with local geometric matching. We analyse both stages and compare alternatives separately.
 
 \subsection{Tokens, scores and the assignment problem}\label{sec:tokens}
 Given an input image of size $210\times280$, a DINOv2 ViT-B/14 backbone~\cite{oquab2024dinov2}
@@ -48,7 +40,7 @@ clusters and a reduced feature vector $\mathbf{h}_i\in\mathbb{R}^{d_h}$:
 \end{equation}
 Unlike classical NetVLAD~\cite{arandjelovic2016netvlad}, the score network is randomly initialised
 without $k$-means centroids and operates directly on $\mathbf{t}_i$ rather than on
-$\ell_2$-normalised $\mathbf{h}_i$. A learnable scalar $z$ scores every token against an auxiliary
+$\ell_2$-normalised $\mathbf{h}_i$. A shared scalar $z$ scores every token against an auxiliary
 \emph{dust-bin} column, yielding the augmented score matrix
 $\bar{\mathbf{S}}=[\mathbf{S}\,|\,z\mathbf{1}_n]\in\mathbb{R}^{n\times(m+1)}$. Each token carries
 unit mass, $\mathbf{a}=\mathbf{1}_n$, while the clusters and dust-bin are assigned target
@@ -67,17 +59,11 @@ enforces both marginals by solving the balanced entropic OT problem~\cite{cuturi
 \ \langle\bar{\mathbf{S}},\mathbf{P}\rangle+\varepsilon H(\mathbf{P}).
 \label{eq:balanced}
 \end{equation}
-At convergence with $n=300$ and $m=64$, \eqref{eq:balanced} routes exactly one unit of mass to each
-cluster and $n-m=236$ units ($79\%$ of the total) into the dust-bin regardless of scene content. On
-the Moon, where the share of uninformative pixels (black sky, bland regolith, deep shadow) varies
-widely with horizon height and Sun angle, a fixed discard ratio is a questionable prior. Even though SALAD truncates Sinkhorn scaling at $L=3$ iterations, we show in
-\cref{sec:family} that it still discards roughly $83\%$ of token mass on lunar test images. Making
-the cluster-side constraint explicitly soft lets us test whether adaptive mass allocation
-helps.
+At convergence, $236$ of $300$ mass units enter the bin regardless of scene content. Truncation at three iterations changes this percentage (\cref{sec:family}).
 
 \subsection{A family of semi-relaxed unbalanced OT assignments}\label{sec:uot}
 We keep the token marginal hard (every token must allocate its unit mass) but relax the cluster and
-dust-bin capacities with a KL penalty of weight $\tau>0$~\cite{chizat2018scaling}:
+dust-bin capacities with a KL penalty of weight $\tau>0$ and entropy scale $\varepsilon>0$~\cite{chizat2018scaling}:
 \begin{equation}
 \mathbf{P}^{\tau}=\argmax_{\mathbf{P}\ge 0,\ \mathbf{P}\mathbf{1}_{m+1}=\mathbf{a}}
 \ \langle\bar{\mathbf{S}},\mathbf{P}\rangle+\varepsilon H(\mathbf{P})-\tau\,\mathrm{KL}\big(\mathbf{P}^\top\mathbf{1}_n\,\big\|\,\mathbf{b}\big).
@@ -101,12 +87,7 @@ softmax assignment augmented with a dust-bin.
 fixed-point equations and $\mathbf{P}^{\tau}\to\mathbf{P}^{\mathrm{bal}}$ in \eqref{eq:balanced}.
 \end{proposition}
 
-A single scalar $\lambda\in[0,1]$ therefore interpolates smoothly between NetVLAD-style and
-SALAD-style assignments. One can fix $\lambda$ beforehand or parameterise it as
-$\lambda=\mathrm{sigmoid}(\theta)$ and train it alongside the head; \cref{sec:family} tests whether
-metric-learning gradients can identify a preferred $\lambda$. Alternating \eqref{eq:g} and
-\eqref{eq:f} yields \cref{alg:uot}, which simply multiplies SALAD's cluster-side log-domain
-Sinkhorn update by $\lambda$ at $O(Lnm)$ cost.
+We fix $\lambda$ or train a sigmoid logit. \Cref{alg:uot} alternates the two updates in $O(Lnm)$ time.
 
 \begin{proposition}[Linear convergence]\label{prop:contraction}
 Let $F:\mathbf{g}\mapsto\mathbf{f}$ and $G:\mathbf{f}\mapsto\mathbf{g}$ denote the maps given by
@@ -116,15 +97,10 @@ $\lambda<1$, $\Psi$ has a unique fixed point $\mathbf{g}^\star$ with
 $\mathbf{f}^\star=F(\mathbf{g}^\star)$, and the iterates of \cref{alg:uot} from any
 $\mathbf{f}^{(0)}$ satisfy
 $\|\mathbf{f}^{(L)}-\mathbf{f}^\star\|_\infty\le\|\mathbf{g}^{(L)}-\mathbf{g}^\star\|_\infty\le\lambda^{L}\|\mathbf{f}^{(0)}-\mathbf{f}^\star\|_\infty$,
-a linear rate independent of $\varepsilon$, $n$, and $m$.
+a uniform contraction bound (for fixed $\lambda$) independent of $\varepsilon$, $n$, and $m$.
 \end{proposition}
 
-At $\lambda=1$, $\Psi$ is merely non-expansive in $\|\cdot\|_\infty$ and balanced Sinkhorn
-convergence must be analysed in Hilbert's projective metric with a rate depending on $\varepsilon$
-and $\bar{\mathbf{S}}$~\cite{peyre2019computational}. By contrast, \cref{prop:contraction} guarantees
-data-independent contraction for all $\lambda<1$: on random score matrices the error ratio between
-consecutive steps approaches $\lambda$, and at $\lambda=0.5$ just $L=3$ iterations cut the initial
-potential error by roughly a factor of eight.
+At $\lambda=1$ this bound is non-expansive. A projective convergence analysis then depends on the kernel~\cite{peyre2019computational}. At $\lambda=0.5$, three steps bound the potential error by one eighth of its initial value. This bound concerns potentials, not rankings. At fixed $\tau$, the bound depends on $\varepsilon$ through $\lambda$.
 
 \begin{proposition}[Dust-bin gating]\label{prop:dustbin}
 For every $\lambda\in[0,1]$, after any token-side update \eqref{eq:f} (and hence at the output of
@@ -136,14 +112,10 @@ P_{i,m+1}=\mathrm{sigmoid}\!\Big(\tfrac{1}{\varepsilon}\big[z+g_{m+1}-\varepsilo
 which, for fixed $\mathbf{g}$, decreases strictly in every cluster score $s_{ij}$ and increases in $z$.
 \end{proposition}
 
-The dust-bin thus behaves as a differentiable soft gate on each token's log-sum-exp cluster
-affinity, down-weighting sky, featureless regolith, and noise prior to pooling. Relaxing the
-cluster marginal allows $g_{m+1}$ (and with it the total discarded mass) to vary with image content
-rather than locking it near $n-m$. Yet the next proposition shows that intra-normalisation filters
-out most of the difference between assignments before it ever reaches the final descriptor.
+This is a conditional gate, with no guarantee that it detects sky. In particular at $\lambda=1$ adding a constant to any column of scores is cancelled by the first cluster update and every subsequent one. Thus changing the shared $z$ has no effect even with finite $L\ge1$ in exact arithmetic. The discarded mass can still vary across images before convergence.
 
 \begin{proposition}[Column-scale invariance]\label{prop:colinv}
-Suppose $\Phi$ is formed from $\mathbf{P}$ via \eqref{eq:agg} followed by per-cluster
+Assume nonzero pooled vectors and exact normalisation. Suppose $\Phi$ is formed from $\mathbf{P}$ via \eqref{eq:agg} followed by per-cluster
 (intra-) $\ell_2$-normalisation. Then $\Phi$ is invariant to column rescaling
 $\mathbf{P}\mapsto\mathbf{P}\,\mathrm{diag}(\mathbf{c})$ for any $\mathbf{c}>0$. In particular,
 for any plan of the form in \cref{prop:uot}, $\Phi$ depends on the cluster potentials
@@ -155,30 +127,16 @@ $w_i=e^{f_i/\varepsilon}=a_i\big/\sum_{j\le m+1}e^{(\bar S_{ij}+g_j)/\varepsilon
 \end{equation}
 \end{proposition}
 
-In other words, changing $\lambda$ cannot change how much total mass each cluster contributes to $\Phi$, since
-intra-normalisation divides it out; balanced and unbalanced assignments can differ only through the
-scalar token weights $w_i$. At $\lambda=0$, those weights simplify to
-$w_i=1/\big(\sum_{j}e^{s_{ij}/\varepsilon}+e^{z/\varepsilon}\big)$.
+For fixed scores and features, the remaining token weights can change cluster directions substantially. For $n=2$, $m=1$, $\varepsilon=1$, scores $(8,4)$, $z=0$ and scalar features $(1,-2)$, the real column is $(\sigma(8),\sigma(4))$ at $\lambda=0$ and $(\sigma(2),\sigma(-2))$ at balanced convergence, where $\sigma$ is the logistic function. The latter follows from the unit column sum and log odds difference of four. The pooled scalar changes sign. Column-scale invariance therefore permits even a reversal of a normalised cluster. Numerical normalisation floors also limit exact scale invariance.
 
-\subsection{Testable predictions}\label{sec:predictions}
-Together, \cref{prop:contraction,prop:colinv} yield three concrete predictions when the backbone tokens
-are frozen. First \textbf{(P1)}, because the large cluster-mass differences induced by varying
-$\lambda$ are erased by intra-normalisation, leaving only the token weights $w_i$, retrieval recall
-should be largely insensitive to $\lambda$ as long as extreme boundary artefacts are avoided. Second
-\textbf{(P2)}, for the same reason the training objective should vary weakly with $\lambda$, meaning
-a learnable $\lambda$ will drift or stall near initialisation rather than converging to a consistent
-optimum. Third \textbf{(P3)}, rapid contraction at rate $\lambda$ implies that a handful of Sinkhorn
-steps ($L\approx 3$) should saturate performance. None of these predictions binds a fine-tuned
-backbone, where ViT blocks can co-adapt to the assignment's token weighting, nor do they speak to the
-separate choice of \emph{aggregation} rule (subtracting $k$-means centroids over $\ell_2$-normalised
-features versus summing raw reduced features). \Cref{sec:family} tests both frozen and fine-tuned
-regimes.
+\subsection{Empirical questions}\label{sec:predictions}
+We test (P1) whether independently trained heads achieve similar recall across the sampled $\lambda$ values, (P2) whether learnt $\lambda$ values approach a common value from different initialisations, and (P3) how retrieval changes with iteration count. None follows from the propositions. Separate training changes the features and scores as well as the token weights.
 
 \begin{algorithm}[t]
 \caption{$\lambda$-scaled log-domain Sinkhorn (OT assignment)}\label{alg:uot}
 \begin{algorithmic}[1]
-\Require scores $\bar{\mathbf{S}}\in\mathbb{R}^{n\times(m+1)}$, marginals $\mathbf{a},\mathbf{b}$, $\lambda\in[0,1]$, iterations $L$
-\State $\mathbf{f}\gets\mathbf{0}_n,\ \mathbf{g}\gets\mathbf{0}_{m+1}$ \Comment{$\varepsilon$ absorbed into $\bar{\mathbf{S}}$}
+\Require scores $\bar{\mathbf S}$ in units of $\varepsilon$, marginals $\mathbf{a},\mathbf{b}$, $\lambda\in[0,1]$, iterations $L\ge1$
+\State $\mathbf{f}\gets\mathbf{0}_n,\ \mathbf{g}\gets\mathbf{0}_{m+1}$ \Comment{dimensionless potentials}
 \For{$L$ iterations}
   \State $g_j\gets\lambda\,[\log b_j-\mathrm{LSE}_i(\bar S_{ij}+f_i)]$ \Comment{clusters + dust-bin (relaxed)}
   \State $f_i\gets\log a_i-\mathrm{LSE}_j(\bar S_{ij}+g_j)$ \Comment{tokens (hard)}
@@ -208,9 +166,7 @@ views, masking out pairs of distinct places closer than $15$\,m from the negativ
 penalising adjacent, overlapping views along a traverse.
 
 \subsection{Stage 2: partial fused Gromov--Wasserstein re-ranking}\label{sec:fgw}
-Because cratered regolith is statistically repetitive, individual local descriptors frequently
-collide across distinct locations~\cite{torii2013visual}; what separates two candidate views is the
-spatial constellation of those features. Let $\{(\mathbf{u}_i,\mathbf{d}_i)\}_{i=1}^{p}$ and
+Let $\{(\mathbf{u}_i,\mathbf{d}_i)\}_{i=1}^{p}$ and
 $\{(\mathbf{v}_k,\mathbf{e}_k)\}_{k=1}^{p'}$ denote SuperPoint keypoints~\cite{detone2018superpoint}
 (2-D pixel coordinates and unit descriptors) extracted from the query and a candidate image. We form
 the appearance cost matrix $M_{ik}=1-\langle\mathbf{d}_i,\mathbf{e}_k\rangle$ and scale-normalised
@@ -221,42 +177,35 @@ descriptor similarity against pairwise layout distortion:
 \begin{multline}
 \min_{\bar{\mathbf{T}}\in\bar{\mathcal{U}}}\ (1-\alpha)\langle\mathbf{M},\mathbf{T}\rangle
 +\alpha\!\!\sum_{i,i',k,k'}\!\!\big(C^{q}_{ii'}-C^{c}_{kk'}\big)^2T_{ik}T_{i'k'}\\
-+c_b\big(\|\bar{\mathbf{T}}\|_1-\|\mathbf{T}\|_1\big)-\varepsilon_\ell H(\bar{\mathbf{T}}),
++c_b\big(\|\bar{\mathbf{T}}\|_{1,1}-\|\mathbf{T}\|_{1,1}\big)-\varepsilon_\ell H(\bar{\mathbf{T}}),
 \label{eq:fgw}
 \end{multline}
 where $\bar{\mathbf{T}}\in\mathbb{R}^{(p+1)\times(p'+1)}$ augments the keypoint transport matrix
 $\mathbf{T}\in\mathbb{R}^{p\times p'}$ with dust-bin rows and columns that absorb unmatched
 keypoints~\cite{sarlin2020superglue}. The polytope $\bar{\mathcal{U}}$ enforces unit mass per
-keypoint and assigns capacities $p'$ and $p$ to the query and candidate bins; every unit of dust-bin
-mass incurs cost $c_b$, so a pair prefers to match whenever its fused cost falls below $c_b$.
+keypoint and assigns capacities $p'$ and $p$ to the query and candidate bins. Here $\|\cdot\|_{1,1}$ sums absolute entries. With exact marginals, bin cost equals $c_b(p+p'-\sum_{ik} T_{ik})$. For a fixed linear cost, $c_b$ is a marginal cost comparison before entropy and competition, not a match threshold.
 
 Following the entropic Gromov--Wasserstein scheme of~\cite{peyre2016gromov}, we approximate
 \eqref{eq:fgw} in $R=5$ outer steps: starting from an appearance-only plan ($\alpha=0$), step $\nu$
 rescales $\mathbf{T}^{(\nu)}$ to unit mass (with marginals $\boldsymbol{\pi},\boldsymbol{\pi}'$),
-computes half the gradient of the quadratic term,
+computes the following contraction with the normalised plan $\mathbf{U}=\mathbf{T}^{(\nu)}/\sum_{ik}T^{(\nu)}_{ik}$,
 \begin{equation}
-\mathbf{G}^{(\nu)}=(\mathbf{C}^{q})^{\odot2}\boldsymbol{\pi}\mathbf{1}^\top+\mathbf{1}\boldsymbol{\pi}'^\top(\mathbf{C}^{c})^{\odot2}-2\,\mathbf{C}^{q}\mathbf{T}^{(\nu)}\mathbf{C}^{c\top},
+\mathbf{G}^{(\nu)}=(\mathbf{C}^{q})^{\odot2}\boldsymbol{\pi}\mathbf{1}^\top+\mathbf{1}\boldsymbol{\pi}'^\top(\mathbf{C}^{c})^{\odot2}-2\,\mathbf{C}^{q}\mathbf{U}\mathbf{C}^{c\top},
 \label{eq:gwgrad}
 \end{equation}
-and solves the resulting linearised entropic OT problem with cost $(1-\alpha)\mathbf{M}+\alpha\mathbf{G}^{(\nu)}$
-and dust-bins via log-domain Sinkhorn. Because of the unit-mass rescaling at each outer iteration,
-this solver is a fixed-budget heuristic rather than exact mirror descent on \eqref{eq:fgw}. Matched
+and applies $50$ Sinkhorn updates with real cost $(1-\alpha)\mathbf{M}+\alpha\mathbf{G}^{(\nu)}$ and bin cost $c_b$. The quadratic term as written has gradient $2(\sum_{ik}T^{(\nu)}_{ik})\mathbf{G}^{(\nu)}$ at the unnormalised plan. Hence we use \eqref{eq:fgw} as motivation for a heuristic with a different relative scaling, without an objective descent guarantee. Matched
 correspondences are mutual arg-maxima of $\mathbf{T}$ with transport confidence above $0.2$, and the
 local score $s_\ell$ is their count, or the number of inliers from a MAGSAC++~\cite{barath2020magsac}
 fundamental-matrix fit when geometric verification is enabled.
 
 \begin{proposition}[Invariances of the structural term]\label{prop:inv}
-Both the objective \eqref{eq:fgw} and every iterate of the solver above (and therefore the resulting
+For fixed descriptors, positive mean distances and exact arithmetic, both the objective \eqref{eq:fgw} and every iterate of the solver above (and therefore the resulting
 correspondences and unverified score $s_\ell$) are invariant to any 2-D similarity transformation
 (rotation, translation, isotropic scaling) applied independently to either image's keypoints, and
-equivariant to keypoint permutations (leaving $s_\ell$ unchanged).
+equivariant to keypoint permutations. The discrete match-set claim assumes unique row and column maxima, or equivariant tie handling.
 \end{proposition}
 
-Unlike epipolar or homography verification, the structural term requires no camera intrinsics and
-rewards candidates whose matched features preserve their relative 2-D arrangement. In practice, of
-course, SuperPoint descriptors are not rotation-invariant and 3-D perspective shifts distort
-image-plane distances; \cref{sec:rerank} tests how much this structural term adds over
-appearance matching and geometric verification.
+This symmetry concerns coordinates only. Real viewpoint changes can alter both geometry and descriptors.
 
 \subsection{Fusing global and local evidence}\label{sec:fusion}
 Rather than re-sorting the shortlist purely by $s_\ell$, we combine global similarity and local
@@ -265,21 +214,17 @@ evidence through a saturating score:
 s(q,r)=s_g(q,r)+\beta\,\frac{s_\ell(q,r)}{s_\ell(q,r)+\kappa},
 \label{eq:fusion}
 \end{equation}
-where $\phi(s)=s/(s+\kappa)\in[0,1)$ prevents a single high-texture false positive from running away
-with the ranking. Limiting cases recover pure global ranking ($\beta=0$) and pure local re-ranking
-($\beta\to\infty$). \Cref{eq:fusion} uses the Stage~1 similarity margin as an implicit
+where $\phi(s)=s/(s+\kappa)\in[0,1)$ caps the increment. For $\kappa>0$ and $\beta\ge0$, limiting cases recover pure global ranking ($\beta=0$) and pure local re-ranking
+($\beta\to\infty$, global tie-break). \Cref{eq:fusion} uses the Stage~1 similarity margin as an implicit
 confidence gate:
 
 \begin{proposition}[Bounded override]\label{prop:override}
 Let $r,r'$ be two candidates for query $q$ with global margin $s_g(q,r')-s_g(q,r)=\delta\ge0$, let
 $\Delta=\phi(s_\ell(q,r))-\phi(s_\ell(q,r'))$, and let $\phi_{\max}=\phi(s_{\max})<1$ for an upper
 bound $s_{\max}$ on $s_\ell$. Under \eqref{eq:fusion}, $r$ overtakes $r'$ if and only if
-$\beta\Delta>\delta$. Consequently, (i)~the local advantage needed to reverse a global pair grows
+$\beta\Delta>\delta$. Consequently, (i)~for $\beta>0$ the transformed advantage needed to reverse a global pair grows
 linearly with the margin $\delta$; (ii)~no pair with $\delta\ge\beta\phi_{\max}$ can ever be
 flipped; and (iii)~if $s_\ell(q,r)\le s_\ell(q,r')$, $r$ cannot overtake $r'$.
 \end{proposition}
 
-Unbounded local re-ranking has no such safeguard: a wrong candidate photographed under similar
-illumination can accumulate dozens of spurious shadow-edge matches and overturn even a confident
-global match. \Cref{sec:rerank} shows that this protection matters more than the choice of
-local matcher.
+For a local score $u$ of the leading candidate, let $t=\phi(u)+\delta/\beta$ with $\beta>0$. Reversal requires $t<1$ and raw score $s_\ell>\kappa t/(1-t)$, a nonlinear threshold. Even linear fusion with a finite keypoint budget has a maximal override. \Cref{sec:rerank} compares fusion and local-only ranking.

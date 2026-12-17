@@ -7,19 +7,7 @@
 \input{tab_main}
 
 \subsection{Terrestrial models under lunar illumination change}\label{sec:zeroshot}
-We first ask how strongly off-the-shelf terrestrial VPR models degrade when applied zero-shot to
-lunar illumination shifts (\cref{fig:conds}, \cref{tab:main}, top). When query and database share
-the same solar angle (C0), all three baselines achieve serviceable recall ($\zsEigCzero$--$\zsCosCzero\%$
-R@1). Once the Sun moves, recall drops sharply. DINOv2-SALAD, the strongest terrestrial baseline, drops
-from $\zsSaladCzero\%$ at C0 to $\zsSaladCtwo\%$ at $6^\circ$ grazing light (C2) and
-$\zsSaladCfive\%$ when shadows invert by $180^\circ$ (C5). ResNet-50 models trained for urban
-viewpoint invariance (CosPlace and EigenPlaces) drop even further, to $\zsCosCfive\%$ and
-$\zsEigCfive\%$ at C5. Because DINOv2-SALAD's ViT backbone was already adapted on daytime
-street-level imagery (GSV-Cities), neither foundation-model pre-training nor terrestrial VPR
-fine-tuning confers illumination invariance on regolith. Local verification alone cannot rescue
-the zero-shot ranking either: fusing MNN+MAGSAC++ matches over the top-10 DINOv2-SALAD candidates
-lifts R@1 to $\zsRRRone\%$ overall and only $\zsRRHard\%$ on C2/C5/C6, where $\zsHardMiss\%$ of
-queries lack any true match in the top~10 to begin with.
+DINOv2-SALAD, the strongest zero-shot model overall, drops from $\zsSaladCzero\%$ under matched light to $\zsSaladCtwo\%$ at $6^\circ$ elevation and $\zsSaladCfive\%$ with reversed Sun azimuth (\cref{fig:conds,tab:main}). On C2/C5/C6, $\zsHardMiss\%$ of queries lack any positive in the top ten, limiting the gains from local re-ranking.
 
 \input{sec_family}
 
@@ -41,23 +29,20 @@ over simpler alternatives on LunarSim: FGW differs from learned LightGlue by $\f
 ($[\fgwVsLgLo,\fgwVsLgHi]$) and from appearance-only OT by $\fgwVsUotMean$ ($[\fgwVsUotLo,\fgwVsUotHi]$),
 matching plain MNN ($\rrMnnRone\%$). Adding MAGSAC++ geometric verification improves MNN ($\rrMnnRRone\%$)
 and LightGlue ($\rrLgRRone\%$) but slightly hurts both OT matchers, presumably because their dust-bins already
-reject most outliers. The strongest fused scorer is CLIPPER with MAGSAC++ ($\clTwoRRone\%$), edging
+reject most outliers. The strongest 2-D fused scorer is CLIPPER with MAGSAC++ ($\clTwoRRone\%$), edging
 out FGW by $\clTwoRVsFgwMean$ points ($[\clTwoRVsFgwLo,\clTwoRVsFgwHi]$) and MNN+MAGSAC++ by
 $\clTwoRVsMnnRMean$ ($[\clTwoRVsMnnRLo,\clTwoRVsMnnRHi]$). Supplying exact 3-D world coordinates
-from the ray caster ($\dagger$) does not improve either FGW or CLIPPER in the fused setting: across
+from the ray caster ($\dagger$) yields no clear benefit for FGW or CLIPPER in the fused setting: across
 validation pairs, only a median of $\diagCorrFrac\%$ of SuperPoint keypoints have a true 3-D
 partner (supplement), so structural plans remain dominated by non-covisible points.
 
-\paragraph*{Why local-only ranking breaks queries and fusion prevents it}
+\paragraph*{Rescues and errors after re-ranking}
 To understand why \eqref{eq:fusion} works regardless of matcher, we separate re-ranking edits into
 queries \emph{rescued} (wrong global top-1 corrected) and queries \emph{broken} (correct global
-top-1 overturned; full breakdown in the supplement). On LunarSim regolith, SuperPoint fires
-mostly along shadow boundaries, so a false candidate lit from a similar azimuth often shares
-more keypoints with the query than the true place lit from a different Sun angle. Consequently,
-local-only FGW rescues $\rbFrFgwLocRes\%$ of queries while breaking $\rbFrFgwLocBrk\%$, which cancels
+top-1 overturned; full breakdown in the supplement). Shadow boundaries are a possible source of false matches, but we lack keypoint-level attribution. On LunarSim, local-only FGW rescues $\rbFrFgwLocRes\%$ of queries while breaking $\rbFrFgwLocBrk\%$, which cancels
 the gain. The broken overrides tend to overturn confident global rankings: their median
 global margin is $\marginBroken$, over twice the median margin of true rescues ($\marginRescued$).
-By forcing local evidence to scale linearly with $\delta$ (\cref{prop:override}(i)), bounded fusion
+By requiring the transformed advantage to scale linearly with $\delta$ (\cref{prop:override}(i)), bounded fusion
 retains half the rescues ($\rbFrFgwFusRes\%$) while cutting broken queries to $\rbFrFgwFusBrk\%$, a
 pattern repeated across every scorer and Stage~1 head.
 
@@ -80,14 +65,14 @@ doubling zero-shot DINOv2-SALAD ($\zsSaladRone\%$).
 
 \subsection{Generalisation to a second simulator}\label{sec:lunarloc}
 To test whether our Stage~1 and Stage~2 conclusions depend on LunarSim's specific terrain and
-camera model, we evaluated the same trained checkpoints on the external LunarLoc traverses~\cite{thomas2026lunarloc}
+camera model, we evaluated corresponding model families on the external LunarLoc traverses~\cite{thomas2026lunarloc}
 (Lunar Autonomy Challenge simulator; protocol and full table in the supplement). On repeated
 straight-line passes under matched lighting, every cluster-based head performs strongly
 ($\llStFtGal$--$\llStNv\%$ R@1), and MNN+MAGSAC++ fusion adds $\llStMnnGainLo$--$\llStMnnGainHi$
 points. Under cross-illumination runs, however, the ranking flips relative to LunarSim: the frozen
 OT reference head leads at $\llLiGal\%$ (zero-shot SALAD $\llLiZs\%$, overlapping CIs), whereas both
 fine-tuned models drop sharply to $\llLiFtGal$--$\llLiFtNv\%$. The same drop recurs on flipped-start
-traverses ($\llFlGal\%$ frozen OT vs.\ $\llFlFtGal\%$ fine-tuned OT). Jointly fine-tuning ViT
+traverses, where positives use ground overlap rather than pose. Separately trained frozen SALAD and reference heads differ substantially here ($35.1\%$ versus $59.3\%$). The reference also exceeds its fine-tuned counterpart ($\llFlGal\%$ frozen OT vs.\ $\llFlFtGal\%$ fine-tuned OT). Jointly fine-tuning ViT
 blocks on five LunarSim scenes thus appears to specialise features to LunarSim's rendering distribution
 rather than improving cross-simulator robustness. By contrast, Stage~2 fusion transfers: CLIPPER
 fusion adds $\llLiClipGainLo$--$\llLiClipGainHi$ points under LunarLoc's lighting change (reaching

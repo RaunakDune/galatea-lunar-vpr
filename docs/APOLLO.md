@@ -1,8 +1,7 @@
 # Real Apollo imagery
 
 Two small station-level tests of global retrieval on Apollo Hasselblad surface photographs. Neither has
-metric poses: a retrieval is correct when it returns the right traverse station. Paper: Section VI-G and
-Table VI; supplement: "Real-imagery protocols" and Table S-real.
+metric poses: a retrieval is correct when it returns the right traverse station. See the [revised supplement](../paper/supplement.pdf) and [label, lighting and generator controls](DIAGNOSTICS.md).
 
 ## 1. Panoramas (real against real)
 
@@ -34,6 +33,12 @@ Apollo 15 frames against views rendered from the LROC NAC DTM `NAC_DTM_APOLLO15`
 Nine stations (1, 2, 4, 6a, 9, 9a, 10, ALSEP = Station 8, LM) x 12 headings = 108 views
 (`results/apollo/a15_views.json`). Station 6 lies about 50 m outside the valid DTM area; the SEVA pans were
 taken from the LM hatch. 261 queries from 14 pans; random 11.1%.
+
+## Sensitivity to labels and training overlap
+
+The original panorama protocol separates Apollo 15 Station 8 and ALSEP. Merging them as in the map adds 19 queries and raises zero-shot SALAD from 34.45% to 36.75%. The different-EVA test with original labels leaves 223 frames at just four stations.
+
+The map uses a station-specific Sun. Among the 261 [query identifiers](../results/audit/overlap.json), 98 appear in the DESPINA generator training list, 22 in validation and 141 in neither. All nine stations have a training-listed query. This limits claims of independent transfer. The retrieval heads were trained separately.
 
 ## Tables
 

@@ -10,31 +10,13 @@ zero-shot models by a wide margin, whereas GeM pooling over the same frozen toke
 $\gemRone\%$, consistent with global average/power pooling mixing place-relevant terrain tokens
 with sky and shadow tokens~\cite{izquierdo2024optimal}.
 
-Across the OT family on frozen tokens, prediction (P1) holds (\cref{tab:family}, left).
-When a dust-bin is present, sweeping $\lambda$ from $0$ to $1$ shifts R@1 by at most
-$\famFrLamRange$ points, within seed-to-seed variance. A trainable $\lambda$ does not
-change this: at the default learning rate it barely moves from initialisation ($\lamFrInitLo$,
-$\lamFrGal$, $\lamFrInitHi$ from $0.1$, $0.5$, $0.9$), largely because AdamW steps the logit
-$\theta$ by only about one learning rate per step ($\sim 0.1$ over $500$ iterations, short of the
-$2.2$ needed to move from $0.9$ to $0.5$). Raising the learning rate $100\times$ on $\lambda$ and
-$z$ lets $\lambda$ travel upward from every starting point (reaching $\lamFrFastLoMin$--$\lamFrFastLoMax$
-from $0.1$, $\lamFrFastMidMin$--$\lamFrFastMidMax$ from $0.5$, and $\lamFrFastHiMin$--$\lamFrFastHiMax$
-from $0.9$), yet it neither converges to a shared value nor alters accuracy (all six trainable rows
-span $\famFrTrainRange$ points; $0.9$ vs.\ $0.1$ at $100\times$ differs by $\famFrFastHiVsLoMean$,
-CI $[\famFrFastHiVsLoLo,\famFrFastHiVsLoHi]$). As (P2) predicts, the metric loss landscape is too
-flat in $\lambda$ to select an operating point. The endpoints nonetheless allocate mass very
+With a dust-bin, sweeping fixed $\lambda$ spans $\famFrLamRange$ points on frozen tokens (P1). Learnt values stay near initialisation at the default rate. Increasing the learning rate of $\lambda$ and $z$ by $100\times$ moves the values upward without reaching a shared value (P2). All six trainable rows span $\famFrTrainRange$ points. Changing $\lambda$ on a single trained head has a different effect. On v1, forcing $0$ instead of $0.5$ changes $38.2\%$ of top choices and reduces recall from $61.2\%$ to $54.2\%$ (supplement). The endpoints nonetheless allocate mass very
 differently: balanced SALAD routes $\salDust\%$ of token mass to the
 dust-bin (correlating with image sky fraction at $\rho=\salSkyCorr$, cluster-mass CV $\salCV$),
 whereas the reference head routes only $\galDust\%$ (CV $\galCV$). Intra-normalisation removes
-cluster-mass scale completely (\cref{prop:colinv}), leaving only a minor token re-weighting that
-frozen retrieval does not notice.
+cluster-mass scale completely (\cref{prop:colinv}), but the residual token reweighting need not be small.
 
-Removing the dust-bin shows where this invariance ends. At $\lambda=0$, dropping the
-dust-bin leaves accuracy unchanged ($\famFrNDvsDMean$ points, CI $[\famFrNDvsDLo,\famFrNDvsDHi]$)
-because token weights change only slightly. At $\lambda=1$, however, removing the dust-bin drops
-R@1 by $\famFrSalNDvsDMean$ points (CI $[\famFrSalNDvsDLo,\famFrSalNDvsDHi]$): without an overflow
-sink, the hard cluster-capacity constraint forces abundant uninformative tokens (including black
-sky) into clusters they poorly match, inflating their weights $w_i$ in \eqref{eq:colinv}. Residual
+Removing the dust-bin changes R@1 by $\famFrNDvsDMean$ points at $\lambda=0$ (CI $[\famFrNDvsDLo,\famFrNDvsDHi]$) and by $\famFrSalNDvsDMean$ points at $\lambda=1$ (CI $[\famFrSalNDvsDLo,\famFrSalNDvsDHi]$). The no-bin implementation also changes target capacities to $n/m$. Residual
 NetVLAD trails the dust-bin OT heads slightly on frozen tokens ($\famFrNv\%$).
 
 \subsection{The assignment family with a fine-tuned backbone}\label{sec:ft}
@@ -59,17 +41,4 @@ means, omitting seed-to-seed variance of roughly $0.8$--$1.4$ points).
 The largest Stage~1 difference lies outside the OT assignment parameter. Once the backbone is
 fine-tuned, NetVLAD climbs to $\ftNvRone\pm\ftNvRonesd\%$, beating its closest OT counterpart
 ($\lambda=0$ without a dust-bin) by $\famFtNvVsNDMean$ points (CI $[\famFtNvVsNDLo,\famFtNvVsNDHi]$).
-Because both heads use the exact same row-wise softmax assignment and omit the dust-bin, four
-bundled design choices separate them: $\ell_2$-normalising the reduced features $\mathbf{h}_i$,
-replacing the two-layer token MLP scorer with a linear scorer on $\mathbf{h}_i$, subtracting
-cluster centroids (residuals), and initialising centroids and scorer weights via $k$-means. A
-controlled factorial ablation in the supplement shows that this gain is a non-additive three-way
-coupling: $\ell_2$-normalising $\mathbf{h}_i$ alone leaves accuracy unchanged ($\nvAblNormhRone\pm\nvAblNormhRonesd\%$,
-$\nvAblNormhVsNdMean$ vs.\ OT), whereas removing any single member of the (linear scorer, residual,
-$k$-means) triple drops R@1 sharply---to $\nvAblResKmRone\pm\nvAblResKmRonesd\%$ without the linear
-scorer, $\nvAblLinKmRone\pm\nvAblLinKmRonesd\%$ without residual subtraction, and $\nvAblNoKmRone\%$
-without $k$-means initialisation---while restoring all four reproduces NetVLAD ($\nvAblFullReproRone\%$
-on seed~0, matching $\nvAblNvSzero\%$). Residual subtraction helps only when $k$-means-initialised
-Voronoi assignment and centroids start co-aligned; on frozen tokens that same bundle slightly
-favours the OT head ($\famFrNvVsNDMean$ points for NetVLAD), whereas once tokens can adapt,
-co-aligned residual aggregation is clearly ahead in simulation.
+The heads share the softmax operator but differ in normalisation, score projection, residuals and initialisation. The supplement reports selected ablations. These comparisons do not isolate a three-way interaction or establish a unique mechanism.

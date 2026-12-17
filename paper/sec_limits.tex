@@ -1,24 +1,5 @@
 \subsection{Limitations}\label{sec:limits}
-All controlled ablations outside \cref{sec:real} use synthetic imagery. While LunarSim captures
-coarse crater statistics, horizon ridges, and regolith photometry, it omits sub-$0.3$\,m rocks
-(\cref{fig:apollo}), rover tracks, lens flare, and distinct geological units, and contains an albedo scaling bug in the v1 renderer that multiplies the local DEM's albedo by
-$0.12$ twice (causing distant regional massifs to saturate under ground-metered auto-exposure:
-$\vTwoHorSatVone\%$ vs.\ $\vTwoHorSatVtwo\%$ horizon pixels $\ge 240$). Re-rendering LunarSim with
-the bug fixed (supplement) raises zero-shot DINOv2-SALAD by $\vTwoZsSimGain$ points
-($\vTwoZsSimOne\%$ to $\vTwoZsSimTwo\%$), leaves the fine-tuned in-domain head ranking unchanged
-(NetVLAD $\vTwoNvSimTwo\%$ vs.\ $\lambda=0$ $\vTwoLamSimTwo\%$), and lifts fine-tuned $\lambda=0$
-on LunarLoc lighting change ($\vTwoLamLLLight\%$ vs.\ $\vTwoZsLLLight\%$ zero-shot) and non-LM
-Apollo panoramas ($\vTwoLamApNoLM\%$, $\vTwoLamApNoLMd$ $[\vTwoLamApNoLMlo,\vTwoLamApNoLMhi]$),
-whereas fine-tuned NetVLAD still trails out of distribution ($\vTwoNvLLLight\%$ LunarLoc lighting,
-$\vTwoNvApNoLM\%$ non-LM Apollo) and both v2 models remain at chance on Apollo~15 real-to-rendered
-($\vTwoLamRtwoRDesp\%$); simulator specialisation is thus structural rather than solely an artifact
-of the v1 albedo bug. Absolute recall
-should be read as relative rather than predictive of flight performance. Our Apollo benchmarks are
-likewise small and scored at station granularity, with 15 of 19 panorama stations pairing same-EVA
-views taken within $39$\,min rather than across large solar shifts. On LunarSim, hyperparameter
-selection rests on a single validation scene and the paired bootstrap resamples places within the
-three unseen test scenes rather than across independent terrains (though the main paired gains
-remain consistent in sign across all three scenes individually). Moreover, LunarSim queries remain upright near
+Our v1 local terrain albedo includes a duplicate factor of $0.12$. Correcting this raises zero-shot recall by $\vTwoZsSimGain$ points. A seed-0 v2 pilot retains NetVLAD's in-domain lead but OT at $\lambda=0$ leads on LunarLoc lighting change (supplement). We lack a matched multi-seed comparison across renderer versions. Place bootstrap intervals condition on three terrains and fixed training runs. One scene serves for validation. Apollo station labels are coarse, most repeated stations have same-session views, and the Sun in the synthetic map varies by station. Reported intervals are nominal across multiple comparisons. Moreover, LunarSim queries remain upright near
 database poses; in the supplement, a $5^\circ$ roll drops the frozen reference head from $\rbBase\%$
 to $\rbRollFive\%$ R@1 and a $30^\circ$ heading shift costs $\rbHeadThirtyDrop$ points; levelling the image with gravity
 recovers most of the roll loss, so a rover should level images using its IMU before retrieval.
@@ -26,12 +7,8 @@ recovers most of the roll loss, so a rover should level images using its IMU bef
 % ======================================================================
 \section{Conclusion}\label{sec:conclusion}
 % ======================================================================
-Casting two-stage VPR as optimal transport turns hidden design choices into testable predictions.
-Across our experiments, the OT relaxation $\lambda$ has little effect and cannot be reliably
-learned, so fixing $\lambda=0$ is preferable; illumination-diverse training, NetVLAD-style residual
-aggregation (when the backbone adapts), and margin-bounded fusion drive the gains in simulation.
-Real Apollo photographs expose simulator specialisation in fine-tuned backbones, leaving
-margin-aware fusion as the one mechanism that transfers to real panoramas with every head and matcher tested.
+The transport formulation separates constraints on assignments from effects on retrieval.
+Separately trained frozen OT heads achieve similar mean recall on LunarSim. For a simpler inference path, $\lambda=0$ is a candidate when trained that way. The largest gains depend on the training illumination and the choice of full head and backbone. Combining global and local scores also helps on real panoramas. Station recognition leaves the accuracy of a metric position fix unresolved.
 Closing the gap to flight will require larger pose-registered Apollo benchmarks, training with
 site-grounded renders such as DESPINA~\cite{nelsonarcher2026despina} without overfitting to one
 renderer, and local features that survive extreme shadow reversals.
