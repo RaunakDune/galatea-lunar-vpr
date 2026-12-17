@@ -1,5 +1,7 @@
 # Reproducing the paper
 
+For the later [diagnostic experiments](../experiments/audit/README.md), start with the published score files. The original pipeline below covers the v1 benchmark.
+
 ## Compute
 
 Frozen-backbone experiments were run on a 2-core CPU with 8 GB RAM and no GPU (and reproduced on GPUs);

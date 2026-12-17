@@ -2,7 +2,9 @@
 
 | Path | Contents |
 |---|---|
+| [`audit/`](audit/) | v1/v2 similarity matrices, fusion, map voting and Apollo sensitivity checks. See [reproduction instructions](../experiments/audit/README.md). |
 | `runs/<name>/results.json` | run arguments, learned λ and dust-bin score, overall and per-condition Recall@k on val and test, per-query hits |
+| [`audit/`](audit/) | v1/v2 similarity matrices, fusion, map voting and Apollo sensitivity checks. See [reproduction instructions](../experiments/audit/README.md). |
 | `runs/<name>/head.pt` | trained aggregation-head weights (load with the args in `results.json`) |
 | `zeroshot_test_val.json` | zero-shot CosPlace / EigenPlaces / DINOv2-SALAD results |
 | `rerank/*.npy` | stage-2 local scores for the top-10 candidates of each query (val and test) |

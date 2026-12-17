@@ -1,36 +1,7 @@
 % ======================================================================
 \section{Discussion}\label{sec:discussion}
 % ======================================================================
-Four findings follow from the experiments, and we note which of them hold beyond our own simulator.
-
-First, \emph{training illumination diversity matters more than head design}. Assuming cluster-based
-pooling (which beats GeM by over $20$ points), dropping Sun variation from the training scenes costs
-$\fixIllDrop$ points with a frozen backbone and $\ftFixIllDrop$ with a fine-tuned one, exceeding
-the gain from backbone adaptation itself. Within the OT family, predictions (P1)--(P3) hold:
-intra-normalisation removes cluster-mass totals, leaving all
-fixed values of $\lambda$ within $\famFrLamRange$ points, saturating at $L=1$--$3$ Sinkhorn steps, and giving training no way
-to select $\lambda$. Fixing $\lambda=0$ drops the Sinkhorn loop at zero cost. When the backbone is
-fine-tuned, the real Stage~1 gain comes from NetVLAD-style aggregation, which sums residuals of
-$\ell_2$-normalised features around $k$-means centroids with linear scoring ($\famFtNvVsNDMean$
-points over its closest OT counterpart).
-
-Second, \emph{backbone fine-tuning overfits to a single simulator}. Adapting four ViT blocks adds
-$11$--$19$ points on LunarSim, yet on LunarLoc those same checkpoints fall below the frozen OT head
-($\llLiFtGal$--$\llLiFtNv\%$ vs.\ $\llLiGal\%$ under the lighting change, $\llFlFtNv$--$\llFlFtGal\%$ vs.\ $\llFlGal\%$ on flipped starts) and bring no clear gain over zero-shot
-DINOv2-SALAD on Apollo panoramas. Because LunarSim's training and test scenes share the same
-$0.3$\,m terrain smoothing, micro-relief maps, tone curve, and upright $70^\circ$ camera, fine-tuned
-blocks appear to fit renderer-specific cues alongside lunar photometry. The only sign of a real-domain
-benefit is against the rendered Apollo~15 map, where fine-tuned NetVLAD clears chance, though sample counts remain modest.
-
-Third, \emph{the fusion rule matters more than the matcher}. Because SuperPoint keypoints cluster
-along moving shadow edges, unguarded local re-ranking breaks nearly as many confident global
-matches as it rescues. Enforcing a margin-proportional override threshold via \eqref{eq:fusion}
-suppresses false flips across every Stage~1 head and transfers to Apollo panoramas ($+\apGainLo$ to
-$+\apGainHi$ points) and to LunarLoc, where FGW and CLIPPER fusion help in every condition but MNN
-fusion changes R@1 by $\llFlMnnGainLo$ to $\llFlMnnGainHi$ points on flipped starts. In the fused regime, partial FGW matches learned
-LightGlue and appearance-only OT, while CLIPPER+MAGSAC++ leads on LunarSim ($\clTwoRRone\%$) and
-LunarLoc lighting shifts; on real Apollo panoramas all four scorers tie within $\apScorerSpread$
-points, so the cheaper MNN+MAGSAC++ is a reasonable default.
+Illumination diversity and joint adaptation account for large gains on LunarSim. These gains weaken on the external benchmarks. The limited range of independently trained OT heads does not license changing $\lambda$ after training. The code still iterates at zero, although a single softmax suffices. For re-ranking, the robust finding is the benefit of retaining global similarity. A tuned linear rule is competitive (supplement), and inexpensive MNN with verification is a practical baseline.
 
 Finally, \emph{place retrieval does not yet yield metric pose}. Running EPnP+RANSAC against exact
 renderer 3-D coordinates on the retrieved top-1 image succeeds within $1$\,m and $5^\circ$ on only

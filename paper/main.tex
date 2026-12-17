@@ -1,4 +1,9 @@
 \documentclass[letterpaper,journal]{IEEEtran}
+\usepackage{iftex}
+\ifXeTeX
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\fi
 % IEEE journal format, up to 10 pages.
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{amsthm}

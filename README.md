@@ -9,21 +9,30 @@ Code, benchmark and paper source for
 (find a rover's location under changed sunlight and compare with the AI), explore the Sun Lab and read a
 plain-language summary of the results.
 
+[Manuscript](paper/main.pdf) · [Supplement](paper/supplement.pdf) · [New experimental results](docs/DIAGNOSTICS.md) · [Reproduce the analysis](experiments/audit/README.md)
+
 Galatea is a two-stage visual place recognition (VPR) system for GNSS-denied lunar surface navigation:
 
 1. **Global retrieval.** Frozen DINOv2 tokens are assigned to clusters and a dust-bin by a *semi-relaxed
-   unbalanced optimal-transport* problem. Its relaxation λ recovers NetVLAD (λ=0) and SALAD (λ=1) exactly.
+   unbalanced optimal-transport* problem. At λ=0, each token uses softmax with a dust-bin. At λ=1 the updates use SALAD-style balanced scaling. NetVLAD also changes the scorer and pooling rule.
 2. **Local re-ranking.** The top-K candidates are re-scored with a training-free *partial fused
-   Gromov–Wasserstein* matching of SuperPoint keypoints, which rewards matches that keep their relative
+   Gromov–Wasserstein* heuristic on SuperPoint keypoints, which rewards matches that keep their relative
    layout. A saturating score then fuses this local evidence with the global similarity.
 
 The repository also contains **LunarSim-VPR**, a procedural, physically motivated lunar renderer and benchmark.
-In it the *same* query poses are rendered under seven Sun conditions, so changes in recall are caused by
-illumination alone.
+Each pose is rendered under seven Sun conditions with automatic exposure and resampled camera noise.
+
+## Follow-up experiments
+
+- **Changing λ after training** changed 42.19% of top choices on LunarSim v2 when moving from 0.5 to 1 with a single frozen head. Recall changed from 54.95% to 54.83%.
+- **Map voting** improved v2 NetVLAD from 78.16% to 79.30% at 10 m using the image and geo-tagged map. With simulated heading, the multiscale version reached 82.29%. These are exploratory seed-0 runs without local re-ranking. See the [distance tradeoff and sensor controls](docs/DIAGNOSTICS.md).
+- **Apollo 15** has 98 of 261 query identifiers in the DESPINA generator training manifest. Another 22 occur in validation. Fine-tuned NetVLAD reached 21.51% on the other 141 frames. This subset still shares stations with the training list.
+
+Run `python experiments/audit/map_vote.py` from the repository root with NumPy to verify the four distance thresholds using the published scores.
 
 ![Recall@1 per illumination condition](results/percond.png)
 
-## Key results (LunarSim-VPR test set, 3 unseen scenes, 3,150 paired queries)
+## Key results (LunarSim-VPR v1 test set, 3 unseen scenes, 3,150 paired queries)
 
 | Method | Recall@1 (%) | R@1, hardest Sun changes (%) |
 |---|---|---|
@@ -51,22 +60,12 @@ C5 (shadows reversed) and C6 (both). The main findings:
   model (frozen backbone). A single training Sun direction instead costs 13.6 points frozen and 21.5 points
   fine-tuned, more than backbone fine-tuning adds to the same head.
 - Joint backbone fine-tuning adds 11–19 points of R@1 for every head.
-- With a frozen backbone, every value of λ performs alike; the paper proves why (after intra-normalisation
-  the descriptor sees the transport plan only through per-token weights). The loss does not identify a
-  trainable λ: it ends where it starts, and with a 100× learning rate it drifts without converging, at
-  unchanged accuracy. With fine-tuning a trainable λ's result depends on its initial value (71.3 from 0.5,
-  74.2 from 0.9), so λ should be fixed; NetVLAD's residual aggregation is best (+4.5 over the matching OT head).
-- Fusing local and global evidence adds 1.9–6.9 points (three-seed means) for every stage-1 model and local
-  matcher tested. Local-only re-ranking rescues ~15% of queries but breaks as many; fusion keeps about half the
-  rescues and breaks 1.8–4.8% (the local evidence it needs to overturn the global ranking grows linearly with
-  the global margin).
+- Fixed λ values span 1.5 points for separately trained frozen heads with a dust-bin. Column normalization cancels cluster scale, but changes in token weighting can still affect rankings.
+- Fusing local and global scores helps across the tested combinations. In a three-seed control on frozen shortlists, linear fusion scored 66.84% with MNN + MAGSAC++ and saturating fusion scored 66.38%. FGW favored saturation by 0.66 points.
 
 The full tables and ablations are in [`docs/RESULTS.md`](docs/RESULTS.md).
 
-> **Limitation.** The results above come from simulation. On real Apollo photographs (two small
-> station-level tests, [`docs/APOLLO.md`](docs/APOLLO.md)) no lunar-trained head is clearly better than
-> DINOv2-SALAD used zero-shot, and against a map rendered with DESPINA only the fine-tuned heads exceed chance. Frozen-backbone runs were done on a 2-core CPU
-> and reproduced on GPUs; fine-tuning runs used NVIDIA Tesla P40 GPUs.
+> **Scope.** The primary simulation benchmark uses the v1 renderer with a duplicate local albedo factor. The [v2 follow-up](docs/RESULTS.md) removes it. The [Apollo tests](docs/APOLLO.md) measure station recognition. Candidate lighting varies by station on the rendered map.
 
 ## Repository layout
 
@@ -137,7 +136,7 @@ python3 train_ft.py --name ft1e-4_galatea_s0 --head ot --mode learn --bb_lr 1e-4
 On a multi-GPU machine without a scheduler, `scripts/gpu_queue.sh` runs a job list across GPUs, and
 `scripts/rerank_parallel.sh` spreads re-ranking over CPU cores.
 
-To reproduce everything (every number, table, figure and the paper PDF), run `bash scripts/reproduce_all.sh`.
+For the original benchmark pipeline, run `bash scripts/reproduce_all.sh`.
 Details are in [`docs/REPRODUCE.md`](docs/REPRODUCE.md).
 
 ## Related project: DESPINA

@@ -17,7 +17,7 @@ vs.\ diverse-Sun GPU), $\fixSalThreeRone\pm\fixSalThreeRonesd\%$ for frozen SALA
 and $\fixFtGalThreeRone\pm\fixFtGalThreeRonesd\%$ for the fine-tuned OT head ($\fixFtGalThreeDrop$).
 
 \paragraph*{Sinkhorn steps, clusters, and runtime}
-In line with prediction (P3) and \cref{prop:contraction}, varying Sinkhorn depth from $L=1$
+For (P3), varying Sinkhorn depth from $L=1$
 ($\LoneRone\%$) to $L=10$ ($\LtenRone\%$) shifts R@1 within seed noise. Halving the clusters to
 $m=32$ ($4352$-D) keeps accuracy intact ($\mThirtytwoRone\%$), whereas $m=16$ ($2304$-D) drops to
 $\mSixteenRone\%$. On a $2$-core CPU, frozen ViT-B/14 takes $\tBackbone$\,ms per image ($15$\,ms on a

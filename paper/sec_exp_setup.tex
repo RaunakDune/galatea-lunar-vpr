@@ -4,8 +4,7 @@ As terrestrial baselines we evaluate official public weights for CosPlace-R50~\c
 ($512$-D), EigenPlaces-R50~\cite{berton2023eigenplaces} ($2048$-D), and DINOv2-SALAD~\cite{izquierdo2024optimal}
 ($8448$-D, trained on GSV-Cities~\cite{alibey2022gsv}). Every lunar-trained Stage~1 model starts
 from SALAD's GSV-Cities-fine-tuned DINOv2 ViT-B/14 backbone with a freshly initialised aggregation
-head, and trains on identical data, loss, and schedule so that differences reflect aggregation
-alone. Alongside GeM~\cite{radenovic2019gem} ($1280$-D) and NetVLAD~\cite{arandjelovic2016netvlad}
+head, and trains on identical data, loss, and schedule to compare complete heads, which differ in capacity and initialisation. Alongside GeM~\cite{radenovic2019gem} ($1280$-D) and NetVLAD~\cite{arandjelovic2016netvlad}
 ($64\times128$ residuals to $k$-means-initialised centroids plus scene token, $8448$-D), we sweep
 the OT assignment family of \cref{sec:uot}: $\lambda=0$ (softmax with dust-bin), fixed
 $\lambda\in\{0.25,0.5,0.75\}$, $\lambda=1$ (SALAD), dust-bin ablations at both endpoints, and

@@ -24,7 +24,7 @@ OT, fine-tuned & 84.7 & 94.0 & 47.1 & 49.0 & 53.1 & 59.9 & 43.8 & 53.0 \\
 \begin{table}[t]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{1.4pt}
 \caption{Boulders as local evidence: R@1 (\%) before and after fusion. LunarLoc v1 repeat traverses (2414 queries): LunarLoc\textquotesingle s own 3-D boulder detections matched with CLIPPER, tolerance and $(\beta,\kappa)$ tuned leave one pair out; keypoints (MNN+MAGSAC++) for comparison. Apollo panoramas: FastSAM boulder segments, CLIPPER on image-plane centroids, $(\beta,\kappa)$ tuned leave one mission out.}
 \label{tab:boulders}
 \begin{tabular}{@{}lccccc@{}}
@@ -47,7 +47,7 @@ OT, fine-tuned & 87.1 & 91.5 & 88.1 & 36.1 & 36.6 \\
 \begin{table}[t]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{1.4pt}
 \caption{Metric pose after retrieval on the LunarSim test scenes (3150 queries): PnP with RANSAC on matches to the database image\textquotesingle s exact 3-D points. Success: within 1\,m and 5$^\circ$ (\%). Top-1: image ranked first after MNN+MAGSAC++ fusion (R@1 67.2\%); true place: the database image of the query\textquotesingle s own place. Median errors are over successful queries.}
 \label{tab:pose}
 \begin{tabular}{@{}llcccccc@{}}
